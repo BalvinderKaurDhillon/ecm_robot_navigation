@@ -1,22 +1,35 @@
 #include <xc.h>
+#include <stdint.h>
 #include "i2c.h"
 
 void I2C_2_Master_Init(void)
 {
-  //i2c config  
-  SSP2CON1bits.SSPM= 0b1000;    // i2c master mode
-  SSP2CON1bits.SSPEN = 1;       //enable i2c
-  SSP2ADD = (_XTAL_FREQ/(4*_I2C_CLOCK))-1; //Baud rate divider bits (in master mode)
-  
-  //pin configuration for i2c  
-  TRISDbits.TRISD5 = 1;                   //Disable output driver
-  TRISDbits.TRISD6 = 1;                   //Disable output driver
-  ANSELDbits.ANSELD5=0;
-  ANSELDbits.ANSELD6=0;
-  SSP2DATPPS=0x1D;      //pin RD5
-  SSP2CLKPPS=0x1E;      //pin RD6
-  RD5PPS=0x1C;      // data output
-  RD6PPS=0x1B;      //clock output
+    TRISDbits.TRISD5 = 1;
+    TRISDbits.TRISD6 = 1;
+    ANSELDbits.ANSELD5 = 0;
+    ANSELDbits.ANSELD6 = 0;
+    
+    ODCONDbits.ODCD5 = 1;
+    ODCONDbits.ODCD6 = 1;
+
+    uint8_t gie_save = INTCONbits.GIE;
+    INTCONbits.GIE = 0;
+    PPSLOCK = 0x55;
+    PPSLOCK = 0xAA;
+    PPSLOCKbits.PPSLOCKED = 0;
+    SSP2DATPPS = 0x1D;
+    SSP2CLKPPS = 0x1E;
+    RD5PPS = 0x1C;
+    RD6PPS = 0x1B;
+    PPSLOCK = 0x55;
+    PPSLOCK = 0xAA;
+    PPSLOCKbits.PPSLOCKED = 1;
+    INTCONbits.GIE = gie_save;
+
+    SSP2CON1bits.SSPM = 0b1000;
+    SSP2ADD = (_XTAL_FREQ / (4u * _I2C_CLOCK)) - 1u;
+    SSP2STATbits.SMP = 1;   /* Standard Speed 100 kHz: disable slew limit */
+    SSP2CON1bits.SSPEN = 1;
 }
 
 void I2C_2_Master_Idle(void)

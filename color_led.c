@@ -4,10 +4,10 @@
 /* Illumination: R=RG0, G=RE7, B=RE3 */
 #define LED_R_TRIS  TRISGbits.TRISG0
 #define LED_G_TRIS  TRISEbits.TRISE7
-#define LED_B_TRIS  TRISEbits.TRISE3
+#define LED_B_TRIS  TRISAbits.TRISA3
 #define LED_R_LAT   LATGbits.LATG0
 #define LED_G_LAT   LATEbits.LATE7
-#define LED_B_LAT   LATEbits.LATE3
+#define LED_B_LAT   LATAbits.LATA3
 
 void color_led_init(void)
 {
@@ -16,7 +16,7 @@ void color_led_init(void)
     LED_B_TRIS = 0;
     ANSELGbits.ANSELG0 = 0;
     ANSELEbits.ANSELE7 = 0;
-    ANSELEbits.ANSELE3 = 0;
+    ANSELAbits.ANSELA3 = 0;
 }
 
 void color_led_on(void)
