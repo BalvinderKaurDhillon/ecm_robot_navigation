@@ -56,3 +56,16 @@ void putch(char c)
         ;
     TX4REG = (uint8_t)c;
 }
+
+char uart_read_char(void)
+{
+    for (;;) {
+        if (RC4STAbits.OERR) {
+            RC4STAbits.CREN = 0;
+            RC4STAbits.CREN = 1;
+        }
+        if (PIR4bits.RC4IF) {
+            return (char)RC4REG;
+        }
+    }
+}

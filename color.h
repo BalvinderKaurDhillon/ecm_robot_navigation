@@ -4,9 +4,9 @@
 #include <xc.h>
 #include <stdint.h>
 
-#define _XTAL_FREQ 64000000 //note intrinsic _delay function is 62.5ns at 64,000,000Hz
+#include "color_calibration.h"
 
-#define CARD_DETECT_THRESHOLD 0u  /* Replace after calibration: lowest_C * 9u / 10u */
+#define _XTAL_FREQ 64000000 //note intrinsic _delay function is 62.5ns at 64,000,000Hz
 
 /********************************************//**
  *  Function to initialise the colour click module using I2C

@@ -11,4 +11,7 @@ void putch(char c);
 void uart_send_char(char c);
 void uart_send_string(char *string);
 
+/** Block until one byte is received; returns it. Recovers from OERR by clearing CREN. */
+char uart_read_char(void);
+
 #endif
