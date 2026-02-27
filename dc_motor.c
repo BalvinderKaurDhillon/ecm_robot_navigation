@@ -1,0 +1,115 @@
+#include <xc.h>
+#include <stdint.h>
+#include "dc_motor.h"
+
+void initDCmotorsPWM(unsigned int PWMperiod){
+    // Set pins as outputs
+    TRISEbits.TRISE2 = 0; LATEbits.LATE2 = 0; // PWM-A
+    TRISEbits.TRISE4 = 0; LATEbits.LATE4 = 0; // PWM-B
+    TRISCbits.TRISC7 = 0; LATCbits.LATC7 = 0; // PWM-C
+    TRISGbits.TRISG6 = 0; LATGbits.LATG6 = 0; // PWM-D
+    
+    // Configure PPS to map CCP modules to pins
+    uint8_t gie_save = INTCONbits.GIE;
+    INTCONbits.GIE = 0;
+    PPSLOCK = 0x55;
+    PPSLOCK = 0xAA;
+    PPSLOCKbits.PPSLOCKED = 0;
+
+    RE2PPS=0x05; //CCP1 on RE2
+    RE4PPS=0x06; //CCP2 on RE4
+    RC7PPS=0x07; //CCP3 on RC7
+    RG6PPS=0x08; //CCP4 on RG6
+
+    PPSLOCK = 0x55;
+    PPSLOCK = 0xAA;
+    PPSLOCKbits.PPSLOCKED = 1;
+    INTCONbits.GIE = gie_save;
+
+    // timer 2 config
+    T2CONbits.CKPS=0b100; // 1:16 prescaler
+    T2HLTbits.MODE=0b00000; // Free Running Mode, software gate only
+    T2CLKCONbits.CS=0b0001; // Fosc/4
+
+    T2PR=99; // Period reg 10kHz base period (0.0001s*16MHz/16 -1 = 99)
+    T2CONbits.ON=1;
+    
+    //setup CCP modules to output PMW signals
+    CCPR1H=0; CCPR2H=0; CCPR3H=0; CCPR4H=0; 
+    
+    //use tmr2 for all CCP modules used
+    CCPTMRS0bits.C1TSEL=0; CCPTMRS0bits.C2TSEL=0;
+    CCPTMRS0bits.C3TSEL=0; CCPTMRS0bits.C4TSEL=0;
+    
+    //configure each CCP
+    CCP1CONbits.FMT=1; CCP1CONbits.CCP1MODE=0b1100; CCP1CONbits.EN=1; 
+    CCP2CONbits.FMT=1; CCP2CONbits.CCP2MODE=0b1100; CCP2CONbits.EN=1; 
+    CCP3CONbits.FMT=1; CCP3CONbits.CCP3MODE=0b1100; CCP3CONbits.EN=1; 
+    CCP4CONbits.FMT=1; CCP4CONbits.CCP4MODE=0b1100; CCP4CONbits.EN=1; 
+}
+
+void setMotorPWM(DC_motor *m) {
+    // (Keep your existing setMotorPWM code here! It is correct.)
+    unsigned char posDuty, negDuty; 
+    
+    if(m->brakemode) {
+        posDuty=m->PWMperiod - ((unsigned int)(m->power)*(m->PWMperiod))/100; 
+        negDuty=m->PWMperiod; 
+    }
+    else {
+        posDuty=0; 
+		negDuty=((unsigned int)(m->power)*(m->PWMperiod))/100; 
+    }
+    
+    if (m->direction) {
+        *(m->posDutyHighByte)=posDuty;  
+        *(m->negDutyHighByte)=negDuty;       
+    } else {
+        *(m->posDutyHighByte)=negDuty;  
+        *(m->negDutyHighByte)=posDuty;
+    }
+}
+
+// Stop faster by decreasing power by 10 instead of 1
+void stop(DC_motor *mL, DC_motor *mR) {
+    while(mL->power > 0 || mR->power > 0) {
+        if(mL->power >= 10) mL->power -= 10; else mL->power = 0;
+        if(mR->power >= 10) mR->power -= 10; else mR->power = 0;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5); // Now takes only ~50ms to stop!
+    }
+}
+
+// Turn left with a faster ramp-up
+void turnLeft(DC_motor *mL, DC_motor *mR) {
+    mL->direction = 0; 
+    mR->direction = 1; 
+    for(unsigned char i = 0; i <= 60; i+=10) { // Step by 10
+        mL->power = i; mR->power = i;
+        setMotorPWM(mL); setMotorPWM(mR);
+        __delay_ms(5); // Now takes only ~30ms to start spinning
+    }
+}
+
+// Turn right with a faster ramp-up
+void turnRight(DC_motor *mL, DC_motor *mR) {
+    mL->direction = 1; 
+    mR->direction = 0; 
+    for(unsigned char i = 0; i <= 60; i+=10) { // Step by 10
+        mL->power = i; mR->power = i;
+        setMotorPWM(mL); setMotorPWM(mR);
+        __delay_ms(5); // Now takes only ~30ms to start spinning
+    }
+}
+
+// Ramp up to full speed much faster
+void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
+    mL->direction = 1; 
+    mR->direction = 1; 
+    for(unsigned char i = 0; i <= 100; i+=10) { // Step by 10
+        mL->power = i; mR->power = i;
+        setMotorPWM(mL); setMotorPWM(mR);
+        __delay_ms(10); // Now takes only ~100ms to hit full speed!
+    }
+}

@@ -36,6 +36,9 @@ uint16_t color_read_Green(void);
 uint16_t color_read_Blue(void);
 uint16_t color_read_Clear(void);
 
+void color_interrupt_init(uint16_t threshold);
+void color_interrupt_clear(void);
+
 RGBC_t color_read_trimmed(void);
 Colour_t identify_colour(RGBC_t *v);
 Colour_t read_colour_with_retry(void);
