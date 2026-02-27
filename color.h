@@ -28,4 +28,7 @@ unsigned int color_read_Red(void);
 
 uint16_t color_read_Clear(void);
 
+void color_interrupt_init(uint16_t threshold);
+void color_interrupt_clear(void);
+
 #endif

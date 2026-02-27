@@ -54,3 +54,24 @@ uint16_t color_read_Clear(void)
 	I2C_2_Master_Stop();
 	return tmp;
 }
+
+void color_interrupt_init(uint16_t threshold)
+{
+    color_writetoaddr(0x04, (uint8_t)(threshold & 0xFF));
+    color_writetoaddr(0x05, (uint8_t)(threshold >> 8));
+    
+    color_writetoaddr(0x06, 0xFF);
+    color_writetoaddr(0x07, 0xFF);
+    
+    color_writetoaddr(0x0C, 0x01);
+    
+    color_writetoaddr(0x00, 0x13);
+}
+
+void color_interrupt_clear(void)
+{
+    I2C_2_Master_Start();
+    I2C_2_Master_Write(0x52 | 0x00);
+    I2C_2_Master_Write(0xE6);
+    I2C_2_Master_Stop();
+}
