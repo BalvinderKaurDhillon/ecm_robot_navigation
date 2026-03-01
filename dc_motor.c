@@ -4,6 +4,11 @@
 
 
 void initDCmotorsPWM(unsigned int PWMperiod){
+    // Clear analog select (default is analog on POR)
+    ANSELEbits.ANSELE2 = 0;
+    ANSELEbits.ANSELE4 = 0;
+    ANSELGbits.ANSELG6 = 0;
+
     // Set pins as outputs
     TRISEbits.TRISE2 = 0; LATEbits.LATE2 = 0; // PWM-A
     TRISEbits.TRISE4 = 0; LATEbits.LATE4 = 0; // PWM-B
@@ -54,12 +59,12 @@ void setMotorPWM(DC_motor *m) {
     unsigned char posDuty, negDuty; 
     
     if(m->brakemode) {
-        posDuty=m->PWMperiod - ((unsigned int)(m->power)*(m->PWMperiod))/100; 
-        negDuty=m->PWMperiod; 
+        posDuty = (unsigned char)(m->PWMperiod - ((unsigned int)(m->power)*(m->PWMperiod))/100);
+        negDuty = (unsigned char)m->PWMperiod;
     }
     else {
-        posDuty=0; 
-		negDuty=((unsigned int)(m->power)*(m->PWMperiod))/100; 
+        posDuty = 0;
+        negDuty = (unsigned char)(((unsigned int)(m->power)*(m->PWMperiod))/100);
     }
     
     if (m->direction) {
@@ -128,7 +133,7 @@ void turnRight45(DC_motor *mL, DC_motor *mR)
         __delay_ms(5);
     }
 
-    /* hold for calibrated 45° duration */
+    /* hold for calibrated 45ï¿½ duration */
     __delay_ms(TURN_45_MS);
 
     /* ramp down */
@@ -161,7 +166,7 @@ void turnLeft45(DC_motor *mL, DC_motor *mR)
         __delay_ms(5);
     }
 
-    /* hold for calibrated 45° duration */
+    /* hold for calibrated 45ï¿½ duration */
     __delay_ms(TURN_45_MS);
 
     /* ramp down */
