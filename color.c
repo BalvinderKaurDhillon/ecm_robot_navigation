@@ -265,3 +265,23 @@ void color_interrupt_clear(void)
     I2C_2_Master_Write(TCS_CMD_CLR_INT);
     I2C_2_Master_Stop();
 }
+
+Colour_t read_colour_with_retry(void)
+{
+    uint8_t attempts = 0u;
+    Colour_t result;
+
+    while (attempts < 3u) {
+        RGBC_t reading = color_read_trimmed();
+        result = identify_colour(&reading);
+
+        if (result != COLOUR_UNKNOWN) {
+            return result;
+        }
+
+        attempts++;
+        __delay_ms(200);
+    }
+
+    return COLOUR_UNKNOWN;
+}
