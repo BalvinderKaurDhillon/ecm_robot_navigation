@@ -39,21 +39,19 @@ void main(void)
     color_led_init();
     color_led_on();
     for (;;) {
-        uint16_t c = color_read_Clear();
-        uint16_t r = color_read_Red();
-        uint16_t g = color_read_Green();
-        uint16_t b = color_read_Blue();
-        
+        RGBC_t reading;
+        color_read_RGBC(&reading);
+
         uart_send_string("R:");
-        uart_dec16(r);
+        uart_dec16(reading.r);
         uart_send_string(" G:");
-        uart_dec16(g);
+        uart_dec16(reading.g);
         uart_send_string(" B:");
-        uart_dec16(b);
+        uart_dec16(reading.b);
         uart_send_string(" C:");
-        uart_dec16(c);
+        uart_dec16(reading.c);
         uart_send_string("\r\n");
-        
+
         __delay_ms(500);
     }
 }

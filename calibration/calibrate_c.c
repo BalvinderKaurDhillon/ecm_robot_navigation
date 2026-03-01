@@ -1,8 +1,8 @@
 /*
  * C threshold calibration: sample Clear channel for 9 colored cards at 3-4 cm,
- * compute per-card average, then threshold = min(averages) * 9/10. Output over UART
- * for manual copy or script to update color_calibration.h. Run this firmware only
- * when calibrating; main firmware uses the saved threshold.
+ * compute per-card average, then threshold = max(averages) * 11/10. Output over
+ * UART for manual copy or script to update color_calibration.h. Interrupt fires
+ * when C drops below this threshold.
  */
 #include <xc.h>
 #include <stdint.h>
@@ -64,7 +64,7 @@ void main(void)
 {
     uint16_t avgs[NUM_CARDS];
     uint8_t card;
-    uint16_t min_avg;
+    uint16_t max_avg;
     uint16_t threshold;
     uint8_t i;
 
@@ -82,9 +82,11 @@ void main(void)
         {
             uint32_t sum = 0u;
             uint8_t s;
+            RGBC_t reading;
             for (s = 0u; s < SAMPLES_PER_CARD; s++) {
-                sum += (uint32_t)color_read_Clear();
-                __delay_ms(50);
+                color_read_RGBC(&reading);
+                sum += (uint32_t)reading.c;
+                __delay_ms(110);
             }
             avgs[card] = (uint16_t)(sum / (uint32_t)SAMPLES_PER_CARD);
         }
@@ -98,12 +100,12 @@ void main(void)
         uart_send_string("\r\n");
     }
 
-    min_avg = avgs[0u];
+    max_avg = avgs[0u];
     for (i = 1u; i < NUM_CARDS; i++) {
-        if (avgs[i] < min_avg)
-            min_avg = avgs[i];
+        if (avgs[i] > max_avg)
+            max_avg = avgs[i];
     }
-    threshold = (uint16_t)((uint32_t)min_avg * 9u / 10u);
+    threshold = (uint16_t)((uint32_t)max_avg * 11u / 10u);
 
     uart_send_string("THRESHOLD:");
     uart_dec16(threshold);

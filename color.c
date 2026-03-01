@@ -3,63 +3,80 @@
 #include "color.h"
 #include "i2c.h"
 
+#define TCS_ADDR_WR       0x52u
+#define TCS_ADDR_RD       0x53u
+#define TCS_CMD_AUTOINC   0xA0u
+#define TCS_CMD_BYTE      0x80u
+#define TCS_REG_ENABLE    0x00u
+#define TCS_REG_ATIME     0x01u
+#define TCS_REG_AILTL     0x04u
+#define TCS_REG_AILTH     0x05u
+#define TCS_REG_AIHTL     0x06u
+#define TCS_REG_AIHTH     0x07u
+#define TCS_REG_PERS      0x0Cu
+#define TCS_REG_CONTROL   0x0Fu
+#define TCS_REG_STATUS    0x13u
+#define TCS_REG_CDATAL    0x14u
+#define TCS_REG_RDATAL    0x16u
+#define TCS_REG_GDATAL    0x18u
+#define TCS_REG_BDATAL    0x1Au
+#define TCS_STATUS_AVALID 0x01u
+#define TCS_CMD_CLR_INT   0xE6u
+
+#define TCS_ATIME_103MS   0xD5u
+#define TCS_AGAIN_16X     0x02u
+
 RGBC_t color_read_trimmed(void);
 Colour_t identify_colour(RGBC_t *v);
 Colour_t read_colour_with_retry(void);
 
 void color_click_init(void)
 {   
-    //setup colour sensor via i2c interface
-    I2C_2_Master_Init();      //Initialise i2c Master
+    I2C_2_Master_Init();
 
-     //set device PON
-	 color_writetoaddr(0x00, 0x01);
-    __delay_ms(3); //need to wait 3ms for everthing to start up
-    
-    //turn on device ADC
-	color_writetoaddr(0x00, 0x03);
-
-    //set integration time
-	color_writetoaddr(0x01, 0xD5);
-    
-    // gain x16
-    color_writetoaddr(0x0F, 0x02);
+    color_writetoaddr(TCS_REG_ENABLE, 0x01u);   /* PON only */
+    __delay_ms(3);
+    color_writetoaddr(TCS_REG_ATIME, TCS_ATIME_103MS);
+    color_writetoaddr(TCS_REG_CONTROL, TCS_AGAIN_16X);
+    color_writetoaddr(TCS_REG_ENABLE, 0x03u);   /* AEN | PON */
+    __delay_ms(110);                            /* wait for first valid cycle */
 }
 
-void color_writetoaddr(char address, char value){
-    I2C_2_Master_Start();         //Start condition
-    I2C_2_Master_Write(0x52 | 0x00);     //7 bit device address + Write mode
-    I2C_2_Master_Write(0x80 | address);    //command + register address
-    I2C_2_Master_Write(value);    
-    I2C_2_Master_Stop();          //Stop condition
+void color_writetoaddr(char address, char value)
+{
+    I2C_2_Master_Start();
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_BYTE | (uint8_t)address);
+    I2C_2_Master_Write((uint8_t)value);
+    I2C_2_Master_Stop();
 }
 
 uint16_t color_read_Red(void)
 {
-	uint16_t tmp;
-	I2C_2_Master_Start();         //Start condition
-	I2C_2_Master_Write(0x52 | 0x00);     //7 bit address + Write mode
-	I2C_2_Master_Write(0xA0 | 0x16);    //command (auto-increment protocol transaction) + start at RED low register
-	I2C_2_Master_RepStart();			// start a repeated transmission
-	I2C_2_Master_Write(0x52 | 0x01);     //7 bit address + Read (1) mode
-	tmp=I2C_2_Master_Read(1);			//read the Red LSB
-	tmp = tmp | ((uint16_t)I2C_2_Master_Read(0) << 8); //read the Red MSB (don't acknowledge as this is the last read)
-	I2C_2_Master_Stop();          //Stop condition
-	return tmp;
+    uint16_t tmp;
+    I2C_2_Master_Start();
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_AUTOINC | TCS_REG_RDATAL);
+    I2C_2_Master_RepStart();
+    I2C_2_Master_Write(TCS_ADDR_RD);
+    tmp = I2C_2_Master_Read(1);
+    tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;
+    I2C_2_Master_Stop();
+    return tmp;
 }
 
 uint16_t color_read_Clear(void)
 {
-	uint16_t tmp;
-	I2C_2_Master_Start();
-	I2C_2_Master_Write(0x52 | 0x00);
-	I2C_2_Master_Write(0xA0 | 0x14);    /* auto-increment + CDATAL */
-	I2C_2_Master_RepStart();
-	I2C_2_Master_Write(0x52 | 0x01);
-	tmp = I2C_2_Master_Read(1);         /* LSB */
-	tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;  /* MSB, no ack */
-	I2C_2_Master_Stop();
-	return tmp;
+    uint16_t tmp;
+    I2C_2_Master_Start();
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_AUTOINC | TCS_REG_CDATAL);
+    I2C_2_Master_RepStart();
+    I2C_2_Master_Write(TCS_ADDR_RD);
+    tmp = I2C_2_Master_Read(1);
+    tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;
+    I2C_2_Master_Stop();
+    return tmp;
 }
 
 
@@ -67,12 +84,12 @@ uint16_t color_read_Green(void)
 {
     uint16_t tmp;
     I2C_2_Master_Start();
-    I2C_2_Master_Write(0x52 | 0x00);
-    I2C_2_Master_Write(0xA0 | 0x18);    /* auto-increment + GDATAL */
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_AUTOINC | TCS_REG_GDATAL);
     I2C_2_Master_RepStart();
-    I2C_2_Master_Write(0x52 | 0x01);
-    tmp = I2C_2_Master_Read(1);          /* LSB */
-    tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;  /* MSB, no ack */
+    I2C_2_Master_Write(TCS_ADDR_RD);
+    tmp = I2C_2_Master_Read(1);
+    tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;
     I2C_2_Master_Stop();
     return tmp;
 }
@@ -81,14 +98,60 @@ uint16_t color_read_Blue(void)
 {
     uint16_t tmp;
     I2C_2_Master_Start();
-    I2C_2_Master_Write(0x52 | 0x00);
-    I2C_2_Master_Write(0xA0 | 0x1A);    /* auto-increment + BDATAL */
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_AUTOINC | TCS_REG_BDATAL);
     I2C_2_Master_RepStart();
-    I2C_2_Master_Write(0x52 | 0x01);
-    tmp = I2C_2_Master_Read(1);          /* LSB */
-    tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;  /* MSB, no ack */
+    I2C_2_Master_Write(TCS_ADDR_RD);
+    tmp = I2C_2_Master_Read(1);
+    tmp |= (uint16_t)I2C_2_Master_Read(0) << 8;
     I2C_2_Master_Stop();
     return tmp;
+}
+
+static uint8_t color_wait_avalid(void)
+{
+    uint16_t retries = 500u;
+    while (retries-- > 0u) {
+        uint8_t st;
+        I2C_2_Master_Start();
+        I2C_2_Master_Write(TCS_ADDR_WR);
+        I2C_2_Master_Write(TCS_CMD_BYTE | TCS_REG_STATUS);
+        I2C_2_Master_RepStart();
+        I2C_2_Master_Write(TCS_ADDR_RD);
+        st = I2C_2_Master_Read(0);
+        I2C_2_Master_Stop();
+        if (st & TCS_STATUS_AVALID) {
+            return 1u;
+        }
+        __delay_ms(1);
+    }
+    return 0u;
+}
+
+void color_read_RGBC(RGBC_t *p_out)
+{
+    uint8_t cl, ch, rl, rh, gl, gh, bl, bh;
+
+    color_wait_avalid();
+    I2C_2_Master_Start();
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_AUTOINC | TCS_REG_CDATAL);
+    I2C_2_Master_RepStart();
+    I2C_2_Master_Write(TCS_ADDR_RD);
+    cl = I2C_2_Master_Read(1);
+    ch = I2C_2_Master_Read(1);
+    rl = I2C_2_Master_Read(1);
+    rh = I2C_2_Master_Read(1);
+    gl = I2C_2_Master_Read(1);
+    gh = I2C_2_Master_Read(1);
+    bl = I2C_2_Master_Read(1);
+    bh = I2C_2_Master_Read(0);
+    I2C_2_Master_Stop();
+
+    p_out->c = (uint16_t)cl | ((uint16_t)ch << 8);
+    p_out->r = (uint16_t)rl | ((uint16_t)rh << 8);
+    p_out->g = (uint16_t)gl | ((uint16_t)gh << 8);
+    p_out->b = (uint16_t)bl | ((uint16_t)bh << 8);
 }
 
 Colour_t identify_colour(RGBC_t *v)
@@ -140,13 +203,10 @@ RGBC_t color_read_trimmed(void)
     uint32_t sumC = 0u;
     uint8_t count = 0u;
 
-    /* collect 7 samples */
+    /* collect 7 samples (atomic reads, 110ms between for fresh cycles) */
     for (i = 0u; i < 7u; i++) {
-        samples[i].r = color_read_Red();
-        samples[i].g = color_read_Green();
-        samples[i].b = color_read_Blue();
-        samples[i].c = color_read_Clear();
-        __delay_ms(50);
+        color_read_RGBC(&samples[i]);
+        __delay_ms(110);
     }
 
     /* find highest and lowest C index */
@@ -190,21 +250,18 @@ RGBC_t color_read_trimmed(void)
 
 void color_interrupt_init(uint16_t threshold)
 {
-    color_writetoaddr(0x04, (uint8_t)(threshold & 0xFF));
-    color_writetoaddr(0x05, (uint8_t)(threshold >> 8));
-    
-    color_writetoaddr(0x06, 0xFF);
-    color_writetoaddr(0x07, 0xFF);
-    
-    color_writetoaddr(0x0C, 0x01);
-    
-    color_writetoaddr(0x00, 0x13);
+    color_writetoaddr(TCS_REG_AILTL, (uint8_t)(threshold & 0xFFu));
+    color_writetoaddr(TCS_REG_AILTH, (uint8_t)(threshold >> 8));
+    color_writetoaddr(TCS_REG_AIHTL, 0xFFu);
+    color_writetoaddr(TCS_REG_AIHTH, 0xFFu);
+    color_writetoaddr(TCS_REG_PERS, 0x01u);
+    color_writetoaddr(TCS_REG_ENABLE, 0x13u);   /* AIEN | AEN | PON */
 }
 
 void color_interrupt_clear(void)
 {
     I2C_2_Master_Start();
-    I2C_2_Master_Write(0x52 | 0x00);
-    I2C_2_Master_Write(0xE6);
+    I2C_2_Master_Write(TCS_ADDR_WR);
+    I2C_2_Master_Write(TCS_CMD_CLR_INT);
     I2C_2_Master_Stop();
 }

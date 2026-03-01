@@ -1,6 +1,6 @@
 /*
  * test_motor_threshold.c
- * Drive forward, stop via TCS3471 interrupt when C > threshold.
+ * Drive forward, stop via TCS3471 interrupt when C < threshold.
  */
 
 #pragma config FEXTOSC = HS
@@ -10,12 +10,12 @@
 
 #include <xc.h>
 #include <stdint.h>
-#include "../../color.h"
-#include "../../color_led.h"
-#include "../../color_int.h"
-#include "../../dc_motor.h"
-#include "../../uart.h"
-#include "../../calibration/color_calibration.h"
+#include "color.h"
+#include "color_led.h"
+#include "color_int.h"
+#include "dc_motor.h"
+#include "uart.h"
+#include "calibration/color_calibration.h"
 
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u

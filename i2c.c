@@ -63,13 +63,15 @@ void I2C_2_Master_Write(unsigned char data_byte)
 
 unsigned char I2C_2_Master_Read(unsigned char ack)
 {
-  unsigned char tmp;
-  I2C_2_Master_Idle();
-  SSP2CON2bits.RCEN = 1;        // put the module into receive mode
-  I2C_2_Master_Idle();
-  tmp = SSP2BUF;                //Read data from SS2PBUF
-  I2C_2_Master_Idle();
-  SSP2CON2bits.ACKDT = !ack;     // 0 turns on acknowledge data bit
-  SSP2CON2bits.ACKEN = 1;        //start acknowledge sequence
-  return tmp;
+    unsigned char tmp;
+    I2C_2_Master_Idle();
+    SSP2CON1bits.SSPOV = 0;
+    SSP2CON2bits.RCEN = 1;
+    I2C_2_Master_Idle();
+    tmp = SSP2BUF;
+    I2C_2_Master_Idle();
+    SSP2CON2bits.ACKDT = !ack;
+    SSP2CON2bits.ACKEN = 1;
+    I2C_2_Master_Idle();
+    return tmp;
 }

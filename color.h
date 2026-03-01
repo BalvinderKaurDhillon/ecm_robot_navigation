@@ -26,8 +26,6 @@ typedef enum {
     COLOUR_UNKNOWN    = 9
 } Colour_t;
 
-#define CARD_DETECT_THRESHOLD 1109u
-
 void color_click_init(void);
 void color_writetoaddr(char address, char value);
 
@@ -35,6 +33,7 @@ uint16_t color_read_Red(void);
 uint16_t color_read_Green(void);
 uint16_t color_read_Blue(void);
 uint16_t color_read_Clear(void);
+void color_read_RGBC(RGBC_t *p_out);
 
 RGBC_t color_read_trimmed(void);
 Colour_t identify_colour(RGBC_t *v);
