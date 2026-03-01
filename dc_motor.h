@@ -5,6 +5,12 @@
 
 #define _XTAL_FREQ 64000000
 
+// TO CHANGE ONCE IDENTIFIED
+#define TURN_45_MS  300u
+#define ARC_REVERSE_MS  500u   /* tune until chassis clears card cleanly */
+#define ARC_POWER_HIGH  60u    /* outer wheel power during arc */
+#define ARC_POWER_LOW   30u    /* inner wheel power during arc */
+
 typedef struct DC_motor { //definition of DC_motor structure
     char power;         //motor power, out of 100
     char direction;     //motor direction, forward(1), reverse(0)
@@ -21,5 +27,18 @@ void stop(DC_motor *mL, DC_motor *mR);
 void turnLeft(DC_motor *mL, DC_motor *mR);
 void turnRight(DC_motor *mL, DC_motor *mR);
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR);
+
+// turning functions
+void turnRight45(DC_motor *mL, DC_motor *mR);
+void turnLeft45(DC_motor *mL, DC_motor *mR);
+void turnRight90(DC_motor *mL, DC_motor *mR);
+void turnLeft90(DC_motor *mL, DC_motor *mR);
+void turnRight135(DC_motor *mL, DC_motor *mR);
+void turnLeft135(DC_motor *mL, DC_motor *mR);
+void turn180(DC_motor *mL, DC_motor *mR);
+
+// arc functions
+void reverseArcRight(DC_motor *mL, DC_motor *mR);
+void reverseArcLeft(DC_motor *mL, DC_motor *mR);
 
 #endif

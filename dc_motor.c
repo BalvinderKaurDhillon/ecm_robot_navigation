@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "dc_motor.h"
 
+
 void initDCmotorsPWM(unsigned int PWMperiod){
     // Set pins as outputs
     TRISEbits.TRISE2 = 0; LATEbits.LATE2 = 0; // PWM-A
@@ -112,4 +113,148 @@ void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
         setMotorPWM(mL); setMotorPWM(mR);
         __delay_ms(10); // Now takes only ~100ms to hit full speed!
     }
+}
+
+void turnRight45(DC_motor *mL, DC_motor *mR)
+{
+    /* ramp up */
+    mL->direction = 1;
+    mR->direction = 0;
+    for (unsigned char i = 0u; i <= 60u; i += 10u) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
+    }
+
+    /* hold for calibrated 45° duration */
+    __delay_ms(TURN_45_MS);
+
+    /* ramp down */
+    for (unsigned char i = 60u; i > 0u; i -= 10u) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
+    }
+    mL->power = 0u;
+    mR->power = 0u;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
+
+    /* settle */
+    __delay_ms(100);
+}
+
+void turnLeft45(DC_motor *mL, DC_motor *mR)
+{
+    /* ramp up */
+    mL->direction = 0;
+    mR->direction = 1;
+    for (unsigned char i = 0u; i <= 60u; i += 10u) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
+    }
+
+    /* hold for calibrated 45° duration */
+    __delay_ms(TURN_45_MS);
+
+    /* ramp down */
+    for (unsigned char i = 60u; i > 0u; i -= 10u) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
+    }
+    mL->power = 0u;
+    mR->power = 0u;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
+
+    /* settle */
+    __delay_ms(100);
+}
+
+void turnRight90(DC_motor *mL, DC_motor *mR)
+{
+    turnRight45(mL, mR);
+    turnRight45(mL, mR);
+}
+
+void turnLeft90(DC_motor *mL, DC_motor *mR)
+{
+    turnLeft45(mL, mR);
+    turnLeft45(mL, mR);
+}
+
+void turnRight135(DC_motor *mL, DC_motor *mR)
+{
+    turnRight45(mL, mR);
+    turnRight45(mL, mR);
+    turnRight45(mL, mR);
+}
+
+void turnLeft135(DC_motor *mL, DC_motor *mR)
+{
+    turnLeft45(mL, mR);
+    turnLeft45(mL, mR);
+    turnLeft45(mL, mR);
+}
+
+void turn180(DC_motor *mL, DC_motor *mR)
+{
+    turnRight45(mL, mR);
+    turnRight45(mL, mR);
+    turnRight45(mL, mR);
+    turnRight45(mL, mR);
+}
+
+void reverseArcRight(DC_motor *mL, DC_motor *mR)
+{
+    /* both motors reverse, left faster than right */
+    /* this swings the back of the buggy to the right */
+    mL->direction = 0;
+    mR->direction = 0;
+
+    mL->power = ARC_POWER_HIGH;
+    mR->power = ARC_POWER_LOW;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
+
+    __delay_ms(ARC_REVERSE_MS);
+
+    mL->power = 0u;
+    mR->power = 0u;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
+
+    __delay_ms(100);
+}
+
+void reverseArcLeft(DC_motor *mL, DC_motor *mR)
+{
+    /* both motors reverse, right faster than left */
+    /* this swings the back of the buggy to the left */
+    mL->direction = 0;
+    mR->direction = 0;
+
+    mL->power = ARC_POWER_LOW;
+    mR->power = ARC_POWER_HIGH;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
+
+    __delay_ms(ARC_REVERSE_MS);
+
+    mL->power = 0u;
+    mR->power = 0u;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
+
+    __delay_ms(100);
 }
