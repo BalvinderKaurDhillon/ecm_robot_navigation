@@ -2,6 +2,7 @@
 #define _DC_MOTOR_H
 
 #include <xc.h>
+#include <stdint.h>
 
 #define _XTAL_FREQ 64000000
 
@@ -21,5 +22,7 @@ void stop(DC_motor *mL, DC_motor *mR);
 void turnLeft(DC_motor *mL, DC_motor *mR);
 void turnRight(DC_motor *mL, DC_motor *mR);
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR);
+void reverseArc(DC_motor *mL, DC_motor *mR, unsigned char power_outer, unsigned char power_inner);
+void delay_ms_var(uint16_t ms);
 
 #endif

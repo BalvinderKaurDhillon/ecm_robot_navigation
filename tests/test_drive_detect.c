@@ -10,10 +10,17 @@
 #include "color_int.h"
 #include "dc_motor.h"
 #include "uart.h"
+#include "eeprom.h"
+#include "calibration/calibration.h"
 #include "calibration/color_calibration.h"
 
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u
+
+void __interrupt() ISR(void)
+{
+    color_int0_handler();
+}
 
 void main(void)
 {
@@ -40,6 +47,13 @@ void main(void)
     motorR.PWMperiod          = 99;
     motorR.posDutyHighByte    = (unsigned char *)(&CCPR4H);
     motorR.negDutyHighByte    = (unsigned char *)(&CCPR3H);
+
+    /* --- calibration: must be pre-loaded; run calibration.c standalone first --- */
+    CalibData_t calib;
+    if (!calib_load(&calib)) {
+        uart_send_string("ERR: No calib. Run calibration first.\r\n");
+        for (;;);
+    }
 
     /* --- arm interrupt before moving --- */
     color_int_init(CARD_DETECT_THRESHOLD);

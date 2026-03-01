@@ -3,6 +3,11 @@
 #include "dc_motor.h"
 
 void initDCmotorsPWM(unsigned int PWMperiod){
+    // Clear analog select (default is analog on POR)
+    ANSELEbits.ANSELE2 = 0;
+    ANSELEbits.ANSELE4 = 0;
+    ANSELGbits.ANSELG6 = 0;
+
     // Set pins as outputs
     TRISEbits.TRISE2 = 0; LATEbits.LATE2 = 0; // PWM-A
     TRISEbits.TRISE4 = 0; LATEbits.LATE4 = 0; // PWM-B
@@ -53,12 +58,12 @@ void setMotorPWM(DC_motor *m) {
     unsigned char posDuty, negDuty; 
     
     if(m->brakemode) {
-        posDuty=m->PWMperiod - ((unsigned int)(m->power)*(m->PWMperiod))/100; 
-        negDuty=m->PWMperiod; 
+        posDuty = (unsigned char)(m->PWMperiod - ((unsigned int)(m->power)*(m->PWMperiod))/100);
+        negDuty = (unsigned char)m->PWMperiod;
     }
     else {
-        posDuty=0; 
-		negDuty=((unsigned int)(m->power)*(m->PWMperiod))/100; 
+        posDuty = 0;
+        negDuty = (unsigned char)(((unsigned int)(m->power)*(m->PWMperiod))/100);
     }
     
     if (m->direction) {
@@ -111,5 +116,23 @@ void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
         mL->power = i; mR->power = i;
         setMotorPWM(mL); setMotorPWM(mR);
         __delay_ms(10); // Now takes only ~100ms to hit full speed!
+    }
+}
+
+void reverseArc(DC_motor *mL, DC_motor *mR, unsigned char power_outer, unsigned char power_inner) {
+    mL->direction = 0;
+    mR->direction = 0;
+    unsigned char max_pwr = (power_outer > power_inner) ? power_outer : power_inner;
+    for (unsigned char i = 0; i <= max_pwr; i += 10) {
+        mL->power = (i <= power_outer) ? i : power_outer;
+        mR->power = (i <= power_inner) ? i : power_inner;
+        setMotorPWM(mL); setMotorPWM(mR);
+        __delay_ms(5);
+    }
+}
+
+void delay_ms_var(uint16_t ms) {
+    for (uint16_t i = 0; i < ms; i++) {
+        __delay_ms(1);
     }
 }
