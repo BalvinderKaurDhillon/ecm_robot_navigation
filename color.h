@@ -6,6 +6,7 @@
 
 #define _XTAL_FREQ 64000000
 
+
 typedef struct {
     uint16_t r;
     uint16_t g;

@@ -3,6 +3,7 @@
 #include "color.h"
 #include "i2c.h"
 
+
 #define TCS_ADDR_WR       0x52u
 #define TCS_ADDR_RD       0x53u
 #define TCS_CMD_AUTOINC   0xA0u
