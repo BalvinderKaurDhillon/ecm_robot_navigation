@@ -19,6 +19,7 @@
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u
 
+
 void main(void)
 {
     uart_init();
@@ -43,7 +44,9 @@ void main(void)
     motorR.negDutyHighByte = (unsigned char *)(&CCPR3H);
     motorR.PWMperiod = 99;
 
-    color_int_init();
+    __delay_ms(200);
+    uint16_t ambient = color_sample_ambient(8u);
+    color_int_init(ambient);
 
     __delay_ms(2000);
 

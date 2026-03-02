@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-void color_int_init(void);
+void color_int_init(uint16_t ambient);
 uint8_t color_int_triggered(void);
 void color_int_clear(void);
 

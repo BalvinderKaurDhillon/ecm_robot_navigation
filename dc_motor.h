@@ -12,6 +12,14 @@
 #define ARC_POWER_HIGH  60u    /* outer wheel power during arc */
 #define ARC_POWER_LOW   30u    /* inner wheel power during arc */
 
+/* Parametric power: tune in one place; per-direction turn reduces slip (e.g. right). */
+#define TURN_POWER              60u
+#define TURN_POWER_LEFT         60u
+#define TURN_POWER_RIGHT        70u
+#define TURN_RAMP_STEP          10u
+#define FWD_POWER               100u
+#define REVERSE_STRAIGHT_POWER  60u
+
 typedef struct DC_motor { //definition of DC_motor structure
     char power;         //motor power, out of 100
     char direction;     //motor direction, forward(1), reverse(0)

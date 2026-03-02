@@ -243,13 +243,24 @@ static ColorProfile_t color_read_sequential(void)
     return result;
 }
 
+uint16_t color_sample_ambient(uint8_t n_samples)
+{
+    uint32_t sum = 0u;
+    uint8_t i;
+    for (i = 0u; i < n_samples; i++) {
+        color_wait_avalid();
+        sum += (uint32_t)color_read_Clear();
+    }
+    return (uint16_t)(sum / n_samples);
+}
+
 void color_interrupt_init(uint16_t threshold)
 {
     color_writetoaddr(TCS_REG_AILTL, 0x00u);
     color_writetoaddr(TCS_REG_AILTH, 0x00u);
     color_writetoaddr(TCS_REG_AIHTL, (uint8_t)(threshold & 0xFFu));
     color_writetoaddr(TCS_REG_AIHTH, (uint8_t)(threshold >> 8));
-    color_writetoaddr(TCS_REG_PERS, 0x01u);
+    color_writetoaddr(TCS_REG_PERS, 0x02u);
     color_writetoaddr(TCS_REG_ENABLE, 0x13u);   /* AIEN | AEN | PON */
 }
 

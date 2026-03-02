@@ -2,7 +2,6 @@
  * Color calibration: sequential R/G/B LED illumination per card.
  * For each card, take Clear-channel averages under each single LED.
  * Normalize to 0-255 ratios and store 3 bytes per color in EEPROM.
- * White-light Clear average is used only for proximity threshold.
  */
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
@@ -88,7 +87,6 @@ static void write_profile(uint8_t idx, const ColorProfile_t *p_prof)
 
 void main(void)
 {
-    uint16_t min_c_white = 0xFFFFu;
     uint8_t card;
 
     uart_init();
@@ -102,7 +100,6 @@ void main(void)
         uint16_t cr;
         uint16_t cg;
         uint16_t cb;
-        uint16_t c_white;
         uint32_t total;
         ColorProfile_t prof;
 
@@ -124,11 +121,6 @@ void main(void)
         __delay_ms(10);
         cb = sample_clear_avg(SAMPLES_PER_LED);
 
-        /* White (all LEDs) for proximity threshold tracking */
-        color_led_on();
-        __delay_ms(10);
-        c_white = sample_clear_avg(SAMPLES_PER_LED);
-
         color_led_off();
 
         total = (uint32_t)cr + (uint32_t)cg + (uint32_t)cb;
@@ -139,10 +131,6 @@ void main(void)
         prof.seq_r = (uint8_t)(((uint32_t)cr * 255u) / total);
         prof.seq_g = (uint8_t)(((uint32_t)cg * 255u) / total);
         prof.seq_b = (uint8_t)(((uint32_t)cb * 255u) / total);
-
-        if (c_white < min_c_white) {
-            min_c_white = c_white;
-        }
 
         write_profile(card, &prof);
 
@@ -162,17 +150,7 @@ void main(void)
         uart_send_string(")\r\n");
     }
 
-    {
-        /* threshold = 80% of min white-light Clear average seen — fires when C exceeds this */
-        uint16_t threshold = (uint16_t)(((uint32_t)min_c_white * 8u) / 10u);
-        ee_write16(COLOR_CALIB_ADDR_THRESHOLD, threshold);
-        ee_write(COLOR_CALIB_ADDR_MAGIC, COLOR_CALIB_MAGIC);
-
-        uart_send_string("\r\nC_THRESHOLD=");
-        uart_dec16(threshold);
-        uart_send_string("\r\n");
-    }
-
+    ee_write(COLOR_CALIB_ADDR_MAGIC, COLOR_CALIB_MAGIC);
     uart_send_string("Calibration saved to EEPROM.\r\n");
 
     for (;;) {
