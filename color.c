@@ -4,6 +4,7 @@
 #include "i2c.h"
 #include "eeprom.h"
 #include "calibration/calibration.h"
+#include "color_led.h"
 
 
 #define TCS_ADDR_WR       0x52u
@@ -32,8 +33,8 @@
 static ColorProfile_t s_profiles[NUM_COLOR_PROFILES];
 static uint8_t s_color_calib_valid = 0u;
 
-RGBC_t color_read_trimmed(void);
-Colour_t identify_colour(RGBC_t *v);
+static ColorProfile_t color_read_sequential(void);
+static Colour_t identify_colour(const ColorProfile_t *p_v);
 Colour_t read_colour_with_retry(void);
 
 void color_load_calibration(void)
@@ -143,6 +144,8 @@ void color_read_RGBC(RGBC_t *p_out)
 {
     uint8_t cl, ch, rl, rh, gl, gh, bl, bh;
 
+    color_writetoaddr(TCS_REG_ENABLE, 0x01u);   /* PON only, clear AEN */
+    color_writetoaddr(TCS_REG_ENABLE, 0x03u);   /* AEN | PON, restart cycle */
     color_wait_avalid();
     I2C_2_Master_Start();
     I2C_2_Master_Write(TCS_ADDR_WR);
@@ -165,11 +168,8 @@ void color_read_RGBC(RGBC_t *p_out)
     p_out->b = (uint16_t)bl | ((uint16_t)bh << 8);
 }
 
-Colour_t identify_colour(RGBC_t *v)
+static Colour_t identify_colour(const ColorProfile_t *p_v)
 {
-    uint16_t r_ratio;
-    uint16_t g_ratio;
-    uint16_t b_ratio;
     uint32_t best_dist = 0xFFFFFFFFuL;
     Colour_t best_color = COLOUR_UNKNOWN;
     uint8_t i;
@@ -178,29 +178,12 @@ Colour_t identify_colour(RGBC_t *v)
         return COLOUR_UNKNOWN;
     }
 
-    if (v->c == 0u) {
-        return COLOUR_UNKNOWN;
-    }
-
-    r_ratio = (uint16_t)(((uint32_t)v->r * 1000u) / v->c);
-    g_ratio = (uint16_t)(((uint32_t)v->g * 1000u) / v->c);
-    b_ratio = (uint16_t)(((uint32_t)v->b * 1000u) / v->c);
-
     for (i = 0u; i < NUM_COLOR_PROFILES; i++) {
-        ColorProfile_t *p = &s_profiles[i];
-        int32_t dr;
-        int32_t dg;
-        int32_t db;
-        uint32_t dist;
-
-        if (v->c < p->c_low || v->c > p->c_high) {
-            continue;
-        }
-
-        dr = (int32_t)r_ratio - (int32_t)p->r_ratio;
-        dg = (int32_t)g_ratio - (int32_t)p->g_ratio;
-        db = (int32_t)b_ratio - (int32_t)p->b_ratio;
-        dist = (uint32_t)(dr * dr) + (uint32_t)(dg * dg) + (uint32_t)(db * db);
+        const ColorProfile_t *p = &s_profiles[i];
+        int16_t dr = (int16_t)p_v->seq_r - (int16_t)p->seq_r;
+        int16_t dg = (int16_t)p_v->seq_g - (int16_t)p->seq_g;
+        int16_t db = (int16_t)p_v->seq_b - (int16_t)p->seq_b;
+        uint32_t dist = (uint32_t)(dr * dr) + (uint32_t)(dg * dg) + (uint32_t)(db * db);
 
         if (dist < best_dist) {
             best_dist = dist;
@@ -211,70 +194,61 @@ Colour_t identify_colour(RGBC_t *v)
     return best_color;
 }
 
-RGBC_t color_read_trimmed(void)
+/* Read Clear channel under a single illumination LED, averaged over N cycles. */
+static uint16_t read_clear_avg(uint8_t n_samples)
 {
-    RGBC_t samples[7];
-    RGBC_t result;
+    uint32_t sum = 0u;
     uint8_t i;
-    uint8_t high_idx = 0u;
-    uint8_t low_idx  = 0u;
-    uint32_t sumR = 0u;
-    uint32_t sumG = 0u;
-    uint32_t sumB = 0u;
-    uint32_t sumC = 0u;
-    uint8_t count = 0u;
+    for (i = 0u; i < n_samples; i++) {
+        color_writetoaddr(TCS_REG_ENABLE, 0x01u);
+        color_writetoaddr(TCS_REG_ENABLE, 0x03u);
+        color_wait_avalid();
+        sum += color_read_Clear();
+    }
+    return (uint16_t)(sum / n_samples);
+}
 
-    /* collect 7 samples (atomic reads, 110ms between for fresh cycles) */
-    for (i = 0u; i < 7u; i++) {
-        color_read_RGBC(&samples[i]);
-        __delay_ms(110);
+/* Take sequential R/G/B single-LED reads and return normalized profile (0-255 per channel). */
+static ColorProfile_t color_read_sequential(void)
+{
+    uint16_t cr;
+    uint16_t cg;
+    uint16_t cb;
+    uint32_t total;
+    ColorProfile_t result;
+
+    color_led_red_only();
+    __delay_ms(5);
+    cr = read_clear_avg(4u);
+
+    color_led_green_only();
+    __delay_ms(5);
+    cg = read_clear_avg(4u);
+
+    color_led_blue_only();
+    __delay_ms(5);
+    cb = read_clear_avg(4u);
+
+    color_led_off();
+
+    total = (uint32_t)cr + (uint32_t)cg + (uint32_t)cb;
+    if (total == 0u) {
+        total = 1u;
     }
 
-    /* find highest and lowest C index */
-    for (i = 1u; i < 7u; i++) {
-        if (samples[i].c > samples[high_idx].c) high_idx = i;
-        if (samples[i].c < samples[low_idx].c)  low_idx  = i;
-    }
-
-    /* guard: all samples identical ? average all 7 */
-    if (high_idx == low_idx) {
-        for (i = 0u; i < 7u; i++) {
-            sumR += samples[i].r;
-            sumG += samples[i].g;
-            sumB += samples[i].b;
-            sumC += samples[i].c;
-        }
-        result.r = (uint16_t)(sumR / 7u);
-        result.g = (uint16_t)(sumG / 7u);
-        result.b = (uint16_t)(sumB / 7u);
-        result.c = (uint16_t)(sumC / 7u);
-        return result;
-    }
-
-    /* average remaining 5 */
-    for (i = 0u; i < 7u; i++) {
-        if (i == high_idx || i == low_idx) continue;
-        sumR += samples[i].r;
-        sumG += samples[i].g;
-        sumB += samples[i].b;
-        sumC += samples[i].c;
-        count++;
-    }
-
-    result.r = (uint16_t)(sumR / count);
-    result.g = (uint16_t)(sumG / count);
-    result.b = (uint16_t)(sumB / count);
-    result.c = (uint16_t)(sumC / count);
+    result.seq_r = (uint8_t)(((uint32_t)cr * 255u) / total);
+    result.seq_g = (uint8_t)(((uint32_t)cg * 255u) / total);
+    result.seq_b = (uint8_t)(((uint32_t)cb * 255u) / total);
 
     return result;
 }
 
 void color_interrupt_init(uint16_t threshold)
 {
-    color_writetoaddr(TCS_REG_AILTL, (uint8_t)(threshold & 0xFFu));
-    color_writetoaddr(TCS_REG_AILTH, (uint8_t)(threshold >> 8));
-    color_writetoaddr(TCS_REG_AIHTL, 0xFFu);
-    color_writetoaddr(TCS_REG_AIHTH, 0xFFu);
+    color_writetoaddr(TCS_REG_AILTL, 0x00u);
+    color_writetoaddr(TCS_REG_AILTH, 0x00u);
+    color_writetoaddr(TCS_REG_AIHTL, (uint8_t)(threshold & 0xFFu));
+    color_writetoaddr(TCS_REG_AIHTH, (uint8_t)(threshold >> 8));
     color_writetoaddr(TCS_REG_PERS, 0x01u);
     color_writetoaddr(TCS_REG_ENABLE, 0x13u);   /* AIEN | AEN | PON */
 }
@@ -293,16 +267,18 @@ Colour_t read_colour_with_retry(void)
     Colour_t result;
 
     while (attempts < 3u) {
-        RGBC_t reading = color_read_trimmed();
+        ColorProfile_t reading = color_read_sequential();
         result = identify_colour(&reading);
 
         if (result != COLOUR_UNKNOWN) {
+            color_led_on();
             return result;
         }
 
         attempts++;
-        __delay_ms(200);
+        __delay_ms(100);
     }
 
+    color_led_on();
     return COLOUR_UNKNOWN;
 }

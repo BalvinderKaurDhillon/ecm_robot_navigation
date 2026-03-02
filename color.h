@@ -37,8 +37,6 @@ uint16_t color_read_Blue(void);
 uint16_t color_read_Clear(void);
 void color_read_RGBC(RGBC_t *p_out);
 
-RGBC_t color_read_trimmed(void);
-Colour_t identify_colour(RGBC_t *v);
 Colour_t read_colour_with_retry(void);
 
 void color_interrupt_init(uint16_t threshold);

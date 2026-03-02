@@ -62,11 +62,9 @@ uint8_t color_calib_load(ColorProfile_t *p_profiles)
     }
     for (i = 0u; i < NUM_COLOR_PROFILES; i++) {
         uint8_t base = COLOR_CALIB_ADDR_PROFILES + (i * COLOR_PROFILE_SIZE);
-        p_profiles[i].r_ratio = ee_read16(base + 0u);
-        p_profiles[i].g_ratio = ee_read16(base + 2u);
-        p_profiles[i].b_ratio = ee_read16(base + 4u);
-        p_profiles[i].c_low   = ee_read16(base + 6u);
-        p_profiles[i].c_high  = ee_read16(base + 8u);
+        p_profiles[i].seq_r = ee_read(base + 0u);
+        p_profiles[i].seq_g = ee_read(base + 1u);
+        p_profiles[i].seq_b = ee_read(base + 2u);
     }
     return 1u;
 }

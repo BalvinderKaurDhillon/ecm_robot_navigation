@@ -1,6 +1,6 @@
 /*
  * test_motor_threshold.c
- * Drive forward, stop via TCS3471 interrupt when C < threshold.
+ * Drive forward, stop via TCS3471 interrupt when C > threshold (card reflects light).
  */
 
 #pragma config FEXTOSC = HS
