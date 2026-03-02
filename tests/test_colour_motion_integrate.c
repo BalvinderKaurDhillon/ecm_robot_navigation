@@ -10,7 +10,6 @@
 #include "color_int.h"
 #include "dc_motor.h"
 #include "uart.h"
-#include "calibration/color_calibration.h"
 
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER  80u
@@ -123,7 +122,7 @@ void main(void)
     DC_motor motorL, motorR;
     motor_init(&motorL, &motorR);
 
-    color_int_init(CARD_DETECT_THRESHOLD);
+    color_int_init();
 
     __delay_ms(2000);
     uart_send_string("Driving...\r\n");

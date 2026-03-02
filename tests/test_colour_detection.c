@@ -36,6 +36,7 @@ void main(void)
 {
     uart_init();
     color_click_init();
+    color_load_calibration();
     color_led_init();
     color_led_on();
 

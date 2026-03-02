@@ -53,3 +53,28 @@ uint8_t calib_load(CalibData_t *p_data)
     p_data->arc_duration_ms = ee_read16(CALIB_ADDR_ARC_MS);
     return 1;
 }
+
+uint8_t color_calib_load(ColorProfile_t *p_profiles)
+{
+    uint8_t i;
+    if (ee_read(COLOR_CALIB_ADDR_MAGIC) != COLOR_CALIB_MAGIC) {
+        return 0u;
+    }
+    for (i = 0u; i < NUM_COLOR_PROFILES; i++) {
+        uint8_t base = COLOR_CALIB_ADDR_PROFILES + (i * COLOR_PROFILE_SIZE);
+        p_profiles[i].r_ratio = ee_read16(base + 0u);
+        p_profiles[i].g_ratio = ee_read16(base + 2u);
+        p_profiles[i].b_ratio = ee_read16(base + 4u);
+        p_profiles[i].c_low   = ee_read16(base + 6u);
+        p_profiles[i].c_high  = ee_read16(base + 8u);
+    }
+    return 1u;
+}
+
+uint16_t c_threshold_load(void)
+{
+    if (ee_read(COLOR_CALIB_ADDR_MAGIC) != COLOR_CALIB_MAGIC) {
+        return 0u;
+    }
+    return ee_read16(COLOR_CALIB_ADDR_THRESHOLD);
+}

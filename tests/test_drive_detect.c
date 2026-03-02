@@ -12,7 +12,6 @@
 #include "uart.h"
 #include "eeprom.h"
 #include "calibration/calibration.h"
-#include "calibration/color_calibration.h"
 
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u
@@ -52,7 +51,7 @@ void main(void)
     dc_motor_set_turn_ms(calib.arc_duration_ms);
 
     /* --- arm interrupt before moving --- */
-    color_int_init(CARD_DETECT_THRESHOLD);
+    color_int_init();
 
     /* --- 2 second delay to position buggy --- */
     __delay_ms(2000);

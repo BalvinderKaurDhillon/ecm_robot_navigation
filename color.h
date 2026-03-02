@@ -28,6 +28,7 @@ typedef enum {
 } Colour_t;
 
 void color_click_init(void);
+void color_load_calibration(void);
 void color_writetoaddr(char address, char value);
 
 uint16_t color_read_Red(void);

@@ -2,6 +2,8 @@
 #include <stdint.h>
 #include "color.h"
 #include "i2c.h"
+#include "eeprom.h"
+#include "calibration/calibration.h"
 
 
 #define TCS_ADDR_WR       0x52u
@@ -27,9 +29,17 @@
 #define TCS_ATIME_103MS   0xD5u
 #define TCS_AGAIN_16X     0x02u
 
+static ColorProfile_t s_profiles[NUM_COLOR_PROFILES];
+static uint8_t s_color_calib_valid = 0u;
+
 RGBC_t color_read_trimmed(void);
 Colour_t identify_colour(RGBC_t *v);
 Colour_t read_colour_with_retry(void);
+
+void color_load_calibration(void)
+{
+    s_color_calib_valid = color_calib_load(s_profiles);
+}
 
 void color_click_init(void)
 {   
@@ -160,35 +170,45 @@ Colour_t identify_colour(RGBC_t *v)
     uint16_t r_ratio;
     uint16_t g_ratio;
     uint16_t b_ratio;
+    uint32_t best_dist = 0xFFFFFFFFuL;
+    Colour_t best_color = COLOUR_UNKNOWN;
+    uint8_t i;
 
-    if (v->c == 0u) return COLOUR_UNKNOWN;
+    if (s_color_calib_valid == 0u) {
+        return COLOUR_UNKNOWN;
+    }
+
+    if (v->c == 0u) {
+        return COLOUR_UNKNOWN;
+    }
 
     r_ratio = (uint16_t)(((uint32_t)v->r * 1000u) / v->c);
     g_ratio = (uint16_t)(((uint32_t)v->g * 1000u) / v->c);
     b_ratio = (uint16_t)(((uint32_t)v->b * 1000u) / v->c);
 
-    /* 1. White ? highest C */
-    if (v->c > 32726u) {
-        return COLOUR_WHITE;
+    for (i = 0u; i < NUM_COLOR_PROFILES; i++) {
+        ColorProfile_t *p = &s_profiles[i];
+        int32_t dr;
+        int32_t dg;
+        int32_t db;
+        uint32_t dist;
+
+        if (v->c < p->c_low || v->c > p->c_high) {
+            continue;
+        }
+
+        dr = (int32_t)r_ratio - (int32_t)p->r_ratio;
+        dg = (int32_t)g_ratio - (int32_t)p->g_ratio;
+        db = (int32_t)b_ratio - (int32_t)p->b_ratio;
+        dist = (uint32_t)(dr * dr) + (uint32_t)(dg * dg) + (uint32_t)(db * db);
+
+        if (dist < best_dist) {
+            best_dist = dist;
+            best_color = (Colour_t)i;
+        }
     }
 
-    /* 2. Black ? lowest C */
-    if (v->c < 23398u) {
-        return COLOUR_BLACK;
-    }
-
-    /* 3. High C group: Orange, Yellow, Pink, Light Blue */
-    if (v->c > 26947u) {
-        if (r_ratio > 512u) return COLOUR_ORANGE;
-        if (r_ratio > 497u) return COLOUR_YELLOW;
-        if (r_ratio > 480u) return COLOUR_PINK;
-        return COLOUR_LIGHT_BLUE;
-    }
-
-    /* 4. Mid C group: Red, Green, Blue */
-    if (r_ratio > 486u) return COLOUR_RED;
-    if (b_ratio > 228u) return COLOUR_BLUE;
-    return COLOUR_GREEN;
+    return best_color;
 }
 
 RGBC_t color_read_trimmed(void)
