@@ -15,7 +15,6 @@
 #include "color_int.h"
 #include "dc_motor.h"
 #include "uart.h"
-#include "calibration/color_calibration.h"
 
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u
@@ -44,7 +43,7 @@ void main(void)
     motorR.negDutyHighByte = (unsigned char *)(&CCPR3H);
     motorR.PWMperiod = 99;
 
-    color_int_init(CARD_DETECT_THRESHOLD);
+    color_int_init();
 
     __delay_ms(2000);
 

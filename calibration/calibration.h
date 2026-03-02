@@ -26,10 +26,24 @@ typedef struct {
     uint16_t arc_duration_ms;
 } CalibData_t;
 
-/* Returns 1 if valid calibration found in EEPROM, 0 otherwise */
-uint8_t calib_load(CalibData_t *p_data);
-
 /* Interactive 2-phase calibration: forward then arc */
 void calib_run(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR);
+
+/* ========== Color Calibration (EEPROM region 16-108) ========== */
+
+#define COLOR_CALIB_MAGIC           0xCBu
+#define COLOR_CALIB_ADDR_MAGIC      16u
+#define COLOR_CALIB_ADDR_THRESHOLD  17u
+#define COLOR_CALIB_ADDR_PROFILES   19u
+#define COLOR_PROFILE_SIZE          10u
+#define NUM_COLOR_PROFILES          9u
+
+typedef struct {
+    uint16_t r_ratio;
+    uint16_t g_ratio;
+    uint16_t b_ratio;
+    uint16_t c_low;
+    uint16_t c_high;
+} ColorProfile_t;
 
 #endif

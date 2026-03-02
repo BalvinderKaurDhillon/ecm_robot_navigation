@@ -1,11 +1,14 @@
 #include <xc.h>
 #include "color_int.h"
 #include "color.h"
+#include "eeprom.h"
 
 static volatile uint8_t s_card_detected = 0;
 
-void color_int_init(uint16_t threshold)
+void color_int_init(void)
 {
+    uint16_t threshold = c_threshold_load();
+
     TRISBbits.TRISB0 = 1;
     ANSELBbits.ANSELB0 = 0;
     INTCONbits.INT0EDG = 0;

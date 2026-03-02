@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include "dc_motor.h"
 #include "uart.h"
+#include "eeprom.h"
+#include "calibration/calibration.h"
 
 #define _XTAL_FREQ 64000000
 
@@ -35,9 +37,16 @@ void main(void)
     DC_motor motorL, motorR;
     motor_init(&motorL, &motorR);
 
+    CalibData_t calib;
+    if (!calib_load(&calib)) {
+        uart_send_string("ERR: No calib. Run calibration first.\r\n");
+        for (;;);
+    }
+    dc_motor_set_turn_ms(calib.arc_duration_ms);
+
     __delay_ms(2000);
 
-    /* --- Test 1: 8 x 45° right --- */
+    /* --- Test 1: 8 x 45ï¿½ right --- */
     /* Must return to original heading 3/3 before proceeding */
     uart_send_string("T1: 8x45 right - check returns to start\r\n");
     for (uint8_t i = 0u; i < 8u; i++) {
@@ -46,7 +55,7 @@ void main(void)
     uart_send_string("Done\r\n");
     __delay_ms(3000);
 
-    /* --- Test 2: 8 x 45° left --- */
+    /* --- Test 2: 8 x 45ï¿½ left --- */
     uart_send_string("T2: 8x45 left - check returns to start\r\n");
     for (uint8_t i = 0u; i < 8u; i++) {
         turnLeft45(&motorL, &motorR);
@@ -54,7 +63,7 @@ void main(void)
     uart_send_string("Done\r\n");
     __delay_ms(3000);
 
-    /* --- Test 3: 90° right then left to cancel --- */
+    /* --- Test 3: 90ï¿½ right then left to cancel --- */
     uart_send_string("T3: 90R then 90L - check returns to start\r\n");
     turnRight90(&motorL, &motorR);
     __delay_ms(1000);
@@ -62,7 +71,7 @@ void main(void)
     uart_send_string("Done\r\n");
     __delay_ms(3000);
 
-    /* --- Test 4: 135° right then left to cancel --- */
+    /* --- Test 4: 135ï¿½ right then left to cancel --- */
     uart_send_string("T4: 135R then 135L - check returns to start\r\n");
     turnRight135(&motorL, &motorR);
     __delay_ms(1000);
@@ -70,7 +79,7 @@ void main(void)
     uart_send_string("Done\r\n");
     __delay_ms(3000);
 
-    /* --- Test 5: 180° right then again to return --- */
+    /* --- Test 5: 180ï¿½ right then again to return --- */
     uart_send_string("T5: 180 then 180 - check returns to start\r\n");
     turn180(&motorL, &motorR);
     __delay_ms(1000);

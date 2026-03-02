@@ -36,6 +36,7 @@ void main(void)
 {
     uart_init();
     color_click_init();
+    color_load_calibration();
     color_led_init();
     color_led_on();
 
@@ -60,24 +61,4 @@ void main(void)
 
         __delay_ms(2000);
     }
-}
-
-Colour_t read_colour_with_retry(void)
-{
-    uint8_t attempts = 0u;
-    Colour_t result;
-
-    while (attempts < 3u) {
-        RGBC_t reading = color_read_trimmed();
-        result = identify_colour(&reading);
-
-        if (result != COLOUR_UNKNOWN) {
-            return result;
-        }
-
-        attempts++;
-        __delay_ms(200);
-    }
-
-    return COLOUR_UNKNOWN;
 }

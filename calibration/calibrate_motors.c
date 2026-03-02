@@ -88,16 +88,6 @@ static void reverse_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms)
     stop(p_mL, p_mR);
 }
 
-uint8_t calib_load(CalibData_t *p_data)
-{
-    if (ee_read(CALIB_ADDR_MAGIC) != CALIB_MAGIC) {
-        return 0;
-    }
-    p_data->one_square_ms   = ee_read16(CALIB_ADDR_FWD_MS);
-    p_data->arc_duration_ms = ee_read16(CALIB_ADDR_ARC_MS);
-    return 1;
-}
-
 static void calib_fwd(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR)
 {
     p_data->one_square_ms = FWD_DEFAULT_MS;

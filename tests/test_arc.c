@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include "dc_motor.h"
 #include "uart.h"
+#include "eeprom.h"
+#include "calibration/calibration.h"
 
 #define _XTAL_FREQ 64000000
 
@@ -34,6 +36,13 @@ void main(void)
 
     DC_motor motorL, motorR;
     motor_init(&motorL, &motorR);
+
+    CalibData_t calib;
+    if (!calib_load(&calib)) {
+        uart_send_string("ERR: No calib. Run calibration first.\r\n");
+        for (;;);
+    }
+    dc_motor_set_turn_ms(calib.arc_duration_ms);
 
     /* place buggy 3-4cm from a wall or card stand */
     __delay_ms(2000);

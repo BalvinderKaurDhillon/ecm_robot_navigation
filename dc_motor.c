@@ -2,6 +2,12 @@
 #include <stdint.h>
 #include "dc_motor.h"
 
+static uint16_t s_turn_45_ms = TURN_45_MS;
+
+void delay_ms_var(uint16_t ms) { while (ms--) { __delay_ms(1); } }
+
+void dc_motor_set_turn_ms(uint16_t ms) { s_turn_45_ms = ms; }
+
 
 void initDCmotorsPWM(unsigned int PWMperiod){
     // Clear analog select (default is analog on POR)
@@ -134,7 +140,7 @@ void turnRight45(DC_motor *mL, DC_motor *mR)
     }
 
     /* hold for calibrated 45� duration */
-    __delay_ms(TURN_45_MS);
+    delay_ms_var(s_turn_45_ms);
 
     /* ramp down */
     for (unsigned char i = 60u; i > 0u; i -= 10u) {
@@ -167,7 +173,7 @@ void turnLeft45(DC_motor *mL, DC_motor *mR)
     }
 
     /* hold for calibrated 45� duration */
-    __delay_ms(TURN_45_MS);
+    delay_ms_var(s_turn_45_ms);
 
     /* ramp down */
     for (unsigned char i = 60u; i > 0u; i -= 10u) {
