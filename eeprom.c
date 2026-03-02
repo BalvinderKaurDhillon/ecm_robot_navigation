@@ -1,6 +1,7 @@
 #include <xc.h>
 #include <stdint.h>
 #include "eeprom.h"
+#include "calibration/calibration.h"
 
 uint8_t ee_read(uint8_t addr)
 {
@@ -41,4 +42,14 @@ void ee_write16(uint8_t addr, uint16_t val)
 {
     ee_write(addr, (uint8_t)(val & 0xFFu));
     ee_write(addr + 1, (uint8_t)(val >> 8));
+}
+
+uint8_t calib_load(CalibData_t *p_data)
+{
+    if (ee_read(CALIB_ADDR_MAGIC) != CALIB_MAGIC) {
+        return 0;
+    }
+    p_data->one_square_ms   = ee_read16(CALIB_ADDR_FWD_MS);
+    p_data->arc_duration_ms = ee_read16(CALIB_ADDR_ARC_MS);
+    return 1;
 }

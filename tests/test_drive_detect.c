@@ -17,11 +17,6 @@
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u
 
-void __interrupt() ISR(void)
-{
-    color_int0_handler();
-}
-
 void main(void)
 {
     /* --- init all peripherals --- */
@@ -54,6 +49,7 @@ void main(void)
         uart_send_string("ERR: No calib. Run calibration first.\r\n");
         for (;;);
     }
+    dc_motor_set_turn_ms(calib.arc_duration_ms);
 
     /* --- arm interrupt before moving --- */
     color_int_init(CARD_DETECT_THRESHOLD);

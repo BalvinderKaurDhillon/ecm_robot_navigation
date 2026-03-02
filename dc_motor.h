@@ -30,6 +30,7 @@ void turnRight(DC_motor *mL, DC_motor *mR);
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR);
 void reverseArc(DC_motor *mL, DC_motor *mR, unsigned char power_outer, unsigned char power_inner);
 void delay_ms_var(uint16_t ms);
+void dc_motor_set_turn_ms(uint16_t turn_45_ms);
 
 // turning functions
 void turnRight45(DC_motor *mL, DC_motor *mR);

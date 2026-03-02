@@ -26,9 +26,6 @@ typedef struct {
     uint16_t arc_duration_ms;
 } CalibData_t;
 
-/* Returns 1 if valid calibration found in EEPROM, 0 otherwise */
-uint8_t calib_load(CalibData_t *p_data);
-
 /* Interactive 2-phase calibration: forward then arc */
 void calib_run(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR);
 
