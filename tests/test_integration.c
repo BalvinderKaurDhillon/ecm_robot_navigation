@@ -15,6 +15,26 @@
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER  80u
 #define REVERSE_MS       800u   /* uncalibrated straight reverse for yellow/pink */
+#define BUF_SIZE 32
+static char s_buf[BUF_SIZE];
+
+static void uart_dec16(uint16_t v)
+{
+    char *p = s_buf;
+    uint16_t div = 10000u;
+    uint8_t started = 0;
+    while (div > 0u) {
+        uint8_t d = (uint8_t)(v / div);
+        if (d != 0u || started || div == 1u) {
+            *p++ = (char)('0' + d);
+            started = 1;
+        }
+        v %= div;
+        div /= 10u;
+    }
+    *p = '\0';
+    uart_send_string(s_buf);
+}
 
 static void motor_init(DC_motor *mL, DC_motor *mR)
 {
