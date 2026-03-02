@@ -1,9 +1,8 @@
 /*
- * Color calibration: sample RGBC for 9 colored cards, compute:
- * - Per-color RGB ratios (for identify_colour)
- * - Per-color C range (c_low, c_high)
- * - Global C proximity threshold (max of all C averages * 110%)
- * Store all values to EEPROM.
+ * Color calibration: sequential R/G/B LED illumination per card.
+ * For each card, take Clear-channel averages under each single LED.
+ * Normalize to 0-255 ratios and store 3 bytes per color in EEPROM.
+ * White-light Clear average is used only for proximity threshold.
  */
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
@@ -21,7 +20,7 @@
 #define _XTAL_FREQ 64000000
 
 #define NUM_CARDS        9u
-#define SAMPLES_PER_CARD 24u
+#define SAMPLES_PER_LED  8u
 #define BUF_SIZE         8
 
 static char s_buf[BUF_SIZE];
@@ -66,97 +65,106 @@ static void wait_for_enter(void)
     }
 }
 
+/* Average Clear-channel over n_samples with fresh integration cycles. */
+static uint16_t sample_clear_avg(uint8_t n_samples)
+{
+    uint32_t sum = 0u;
+    uint8_t i;
+    for (i = 0u; i < n_samples; i++) {
+        RGBC_t rd;
+        color_read_RGBC(&rd);
+        sum += (uint32_t)rd.c;
+    }
+    return (uint16_t)(sum / n_samples);
+}
+
 static void write_profile(uint8_t idx, const ColorProfile_t *p_prof)
 {
     uint8_t base = COLOR_CALIB_ADDR_PROFILES + (idx * COLOR_PROFILE_SIZE);
-    ee_write16(base + 0u, p_prof->r_ratio);
-    ee_write16(base + 2u, p_prof->g_ratio);
-    ee_write16(base + 4u, p_prof->b_ratio);
-    ee_write16(base + 6u, p_prof->c_low);
-    ee_write16(base + 8u, p_prof->c_high);
+    ee_write(base + 0u, p_prof->seq_r);
+    ee_write(base + 1u, p_prof->seq_g);
+    ee_write(base + 2u, p_prof->seq_b);
 }
 
 void main(void)
 {
-    uint16_t max_c_avg = 0u;
+    uint16_t min_c_white = 0xFFFFu;
     uint8_t card;
 
     uart_init();
     color_click_init();
     color_led_init();
-    color_led_on();
 
-    uart_send_string("Color calibration: 9 cards at 3-4cm\r\n");
+    uart_send_string("Color calibration: sequential RGB\r\n");
     uart_send_string("Order: RED,GREEN,BLUE,YELLOW,PINK,ORANGE,LIGHT_BLUE,WHITE,BLACK\r\n\r\n");
 
     for (card = 0u; card < NUM_CARDS; card++) {
-        uint32_t sum_r = 0u;
-        uint32_t sum_g = 0u;
-        uint32_t sum_b = 0u;
-        uint32_t sum_c = 0u;
-        uint16_t min_c = 0xFFFFu;
-        uint16_t max_c = 0u;
-        uint8_t s;
+        uint16_t cr;
+        uint16_t cg;
+        uint16_t cb;
+        uint16_t c_white;
+        uint32_t total;
         ColorProfile_t prof;
 
         prompt_card(card);
         wait_for_enter();
 
-        for (s = 0u; s < SAMPLES_PER_CARD; s++) {
-            RGBC_t reading;
-            color_read_RGBC(&reading);
-            sum_r += (uint32_t)reading.r;
-            sum_g += (uint32_t)reading.g;
-            sum_b += (uint32_t)reading.b;
-            sum_c += (uint32_t)reading.c;
-            if (reading.c < min_c) {
-                min_c = reading.c;
-            }
-            if (reading.c > max_c) {
-                max_c = reading.c;
-            }
-            __delay_ms(110);
+        /* Red LED only */
+        color_led_red_only();
+        __delay_ms(10);
+        cr = sample_clear_avg(SAMPLES_PER_LED);
+
+        /* Green LED only */
+        color_led_green_only();
+        __delay_ms(10);
+        cg = sample_clear_avg(SAMPLES_PER_LED);
+
+        /* Blue LED only */
+        color_led_blue_only();
+        __delay_ms(10);
+        cb = sample_clear_avg(SAMPLES_PER_LED);
+
+        /* White (all LEDs) for proximity threshold tracking */
+        color_led_on();
+        __delay_ms(10);
+        c_white = sample_clear_avg(SAMPLES_PER_LED);
+
+        color_led_off();
+
+        total = (uint32_t)cr + (uint32_t)cg + (uint32_t)cb;
+        if (total == 0u) {
+            total = 1u;
         }
 
-        {
-            uint16_t avg_r = (uint16_t)(sum_r / SAMPLES_PER_CARD);
-            uint16_t avg_g = (uint16_t)(sum_g / SAMPLES_PER_CARD);
-            uint16_t avg_b = (uint16_t)(sum_b / SAMPLES_PER_CARD);
-            uint16_t avg_c = (uint16_t)(sum_c / SAMPLES_PER_CARD);
+        prof.seq_r = (uint8_t)(((uint32_t)cr * 255u) / total);
+        prof.seq_g = (uint8_t)(((uint32_t)cg * 255u) / total);
+        prof.seq_b = (uint8_t)(((uint32_t)cb * 255u) / total);
 
-            if (avg_c == 0u) {
-                avg_c = 1u;
-            }
-
-            prof.r_ratio = (uint16_t)(((uint32_t)avg_r * 1000u) / avg_c);
-            prof.g_ratio = (uint16_t)(((uint32_t)avg_g * 1000u) / avg_c);
-            prof.b_ratio = (uint16_t)(((uint32_t)avg_b * 1000u) / avg_c);
-            prof.c_low   = min_c;
-            prof.c_high  = max_c;
-
-            if (avg_c > max_c_avg) {
-                max_c_avg = avg_c;
-            }
+        if (c_white < min_c_white) {
+            min_c_white = c_white;
         }
 
         write_profile(card, &prof);
 
         uart_send_string(s_color_names[card]);
         uart_send_string(": R=");
-        uart_dec16(prof.r_ratio);
+        uart_dec16(prof.seq_r);
         uart_send_string(" G=");
-        uart_dec16(prof.g_ratio);
+        uart_dec16(prof.seq_g);
         uart_send_string(" B=");
-        uart_dec16(prof.b_ratio);
-        uart_send_string(" C=[");
-        uart_dec16(prof.c_low);
-        uart_send_string("-");
-        uart_dec16(prof.c_high);
-        uart_send_string("]\r\n");
+        uart_dec16(prof.seq_b);
+        uart_send_string(" (Cr=");
+        uart_dec16(cr);
+        uart_send_string(" Cg=");
+        uart_dec16(cg);
+        uart_send_string(" Cb=");
+        uart_dec16(cb);
+        uart_send_string(")\r\n");
     }
 
     {
-        uint16_t threshold = (uint16_t)(((uint32_t)max_c_avg * 11u) / 10u);
+        /* threshold = 80% of min white-light Clear average seen — fires when C exceeds this */
+        uint16_t threshold = (uint16_t)(((uint32_t)min_c_white * 8u) / 10u);
         ee_write16(COLOR_CALIB_ADDR_THRESHOLD, threshold);
         ee_write(COLOR_CALIB_ADDR_MAGIC, COLOR_CALIB_MAGIC);
 

@@ -32,3 +32,24 @@ void color_led_off(void)
     LED_G_LAT = 0;
     LED_B_LAT = 0;
 }
+
+void color_led_red_only(void)
+{
+    LED_G_LAT = 0;
+    LED_B_LAT = 0;
+    LED_R_LAT = 1;
+}
+
+void color_led_green_only(void)
+{
+    LED_R_LAT = 0;
+    LED_B_LAT = 0;
+    LED_G_LAT = 1;
+}
+
+void color_led_blue_only(void)
+{
+    LED_R_LAT = 0;
+    LED_G_LAT = 0;
+    LED_B_LAT = 1;
+}
