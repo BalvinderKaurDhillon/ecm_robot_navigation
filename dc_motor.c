@@ -95,34 +95,40 @@ void stop(DC_motor *mL, DC_motor *mR) {
 
 // Turn left with a faster ramp-up
 void turnLeft(DC_motor *mL, DC_motor *mR) {
-    mL->direction = 0; 
-    mR->direction = 1; 
-    for(unsigned char i = 0; i <= 60; i+=10) { // Step by 10
-        mL->power = i; mR->power = i;
-        setMotorPWM(mL); setMotorPWM(mR);
-        __delay_ms(5); // Now takes only ~30ms to start spinning
+    mL->direction = 0;
+    mR->direction = 1;
+    for (unsigned char i = 0u; i <= TURN_POWER_LEFT; i += TURN_RAMP_STEP) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
     }
 }
 
 // Turn right with a faster ramp-up
 void turnRight(DC_motor *mL, DC_motor *mR) {
-    mL->direction = 1; 
-    mR->direction = 0; 
-    for(unsigned char i = 0; i <= 60; i+=10) { // Step by 10
-        mL->power = i; mR->power = i;
-        setMotorPWM(mL); setMotorPWM(mR);
-        __delay_ms(5); // Now takes only ~30ms to start spinning
+    mL->direction = 1;
+    mR->direction = 0;
+    for (unsigned char i = 0u; i <= TURN_POWER_RIGHT; i += TURN_RAMP_STEP) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
     }
 }
 
 // Ramp up to full speed much faster
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
-    mL->direction = 1; 
-    mR->direction = 1; 
-    for(unsigned char i = 0; i <= 100; i+=10) { // Step by 10
-        mL->power = i; mR->power = i;
-        setMotorPWM(mL); setMotorPWM(mR);
-        __delay_ms(10); // Now takes only ~100ms to hit full speed!
+    mL->direction = 1;
+    mR->direction = 1;
+    for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(10);
     }
 }
 
@@ -131,7 +137,7 @@ void turnRight45(DC_motor *mL, DC_motor *mR)
     /* ramp up */
     mL->direction = 1;
     mR->direction = 0;
-    for (unsigned char i = 0u; i <= 60u; i += 10u) {
+    for (unsigned char i = 0u; i <= TURN_POWER_RIGHT; i += TURN_RAMP_STEP) {
         mL->power = i;
         mR->power = i;
         setMotorPWM(mL);
@@ -143,7 +149,7 @@ void turnRight45(DC_motor *mL, DC_motor *mR)
     delay_ms_var(s_turn_45_ms);
 
     /* ramp down */
-    for (unsigned char i = 60u; i > 0u; i -= 10u) {
+    for (unsigned char i = TURN_POWER_RIGHT; i > 0u; i -= TURN_RAMP_STEP) {
         mL->power = i;
         mR->power = i;
         setMotorPWM(mL);
@@ -164,7 +170,7 @@ void turnLeft45(DC_motor *mL, DC_motor *mR)
     /* ramp up */
     mL->direction = 0;
     mR->direction = 1;
-    for (unsigned char i = 0u; i <= 60u; i += 10u) {
+    for (unsigned char i = 0u; i <= TURN_POWER_LEFT; i += TURN_RAMP_STEP) {
         mL->power = i;
         mR->power = i;
         setMotorPWM(mL);
@@ -176,7 +182,7 @@ void turnLeft45(DC_motor *mL, DC_motor *mR)
     delay_ms_var(s_turn_45_ms);
 
     /* ramp down */
-    for (unsigned char i = 60u; i > 0u; i -= 10u) {
+    for (unsigned char i = TURN_POWER_LEFT; i > 0u; i -= TURN_RAMP_STEP) {
         mL->power = i;
         mR->power = i;
         setMotorPWM(mL);

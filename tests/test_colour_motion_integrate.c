@@ -56,8 +56,8 @@ static void reverse_straight(DC_motor *mL, DC_motor *mR)
 {
     mL->direction = 0;
     mR->direction = 0;
-    mL->power = 60u;
-    mR->power = 60u;
+    mL->power = REVERSE_STRAIGHT_POWER;
+    mR->power = REVERSE_STRAIGHT_POWER;
     setMotorPWM(mL);
     setMotorPWM(mR);
     __delay_ms(REVERSE_MS);
@@ -142,7 +142,9 @@ void main(void)
     DC_motor motorL, motorR;
     motor_init(&motorL, &motorR);
 
-    color_int_init();
+    __delay_ms(200);
+    uint16_t ambient = color_sample_ambient(8u);
+    color_int_init(ambient);
 
     __delay_ms(2000);
     uart_send_string("Driving...\r\n");

@@ -49,9 +49,10 @@ static void print_prompt(const char *label, uint16_t ms)
 
 static void turn_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms, uint8_t right)
 {
+    const unsigned char turn_power = right ? TURN_POWER_RIGHT : TURN_POWER_LEFT;
     p_mL->direction = right ? 1 : 0;
     p_mR->direction = right ? 0 : 1;
-    for (unsigned char i = 0u; i <= 60u; i += 10u) {
+    for (unsigned char i = 0u; i <= turn_power; i += TURN_RAMP_STEP) {
         p_mL->power = i;
         p_mR->power = i;
         setMotorPWM(p_mL);
@@ -59,7 +60,7 @@ static void turn_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms, uint8_t 
         __delay_ms(5);
     }
     delay_ms_var(hold_ms);
-    for (unsigned char i = 60u; i > 0u; i -= 10u) {
+    for (unsigned char i = turn_power; i > 0u; i -= TURN_RAMP_STEP) {
         p_mL->power = i;
         p_mR->power = i;
         setMotorPWM(p_mL);
@@ -77,7 +78,7 @@ static void reverse_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms)
 {
     p_mL->direction = 0;
     p_mR->direction = 0;
-    for (unsigned char i = 0u; i <= 100u; i += 10u) {
+    for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
         p_mL->power = i;
         p_mR->power = i;
         setMotorPWM(p_mL);

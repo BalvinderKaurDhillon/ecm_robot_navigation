@@ -13,6 +13,7 @@
 #include "eeprom.h"
 #include "calibration/calibration.h"
 
+
 #define _XTAL_FREQ 64000000
 #define MOTOR_FWD_POWER 80u
 
@@ -21,6 +22,7 @@ void main(void)
     /* --- init all peripherals --- */
     uart_init();
     color_click_init();
+    color_load_calibration();
     color_led_init();
     color_led_on();
     initDCmotorsPWM(99);
@@ -50,8 +52,10 @@ void main(void)
     }
     dc_motor_set_turn_ms(calib.arc_duration_ms);
 
-    /* --- arm interrupt before moving --- */
-    color_int_init();
+    /* --- sample ambient baseline, then arm interrupt --- */
+    __delay_ms(200);
+    uint16_t ambient = color_sample_ambient(8u);
+    color_int_init(ambient);
 
     /* --- 2 second delay to position buggy --- */
     __delay_ms(2000);
