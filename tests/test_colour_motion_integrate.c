@@ -16,9 +16,6 @@
 #define _XTAL_FREQ       64000000
 #define MOTOR_FWD_POWER  80u
 #define REVERSE_MS       500u
-#define REVERSE_MS_LONG  750u
-#define DEFAULT_THRESHOLD   25000u
-#define DEFAULT_ARC_MS      300u
 
 
 
@@ -147,7 +144,7 @@ static Colour_t match_profile(const ColorProfile_t *p_meas)
 }
 
 static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
-                                uint16_t arc_ms)
+                                uint16_t one_square_ms)
 {
     switch (colour) {
         case COLOUR_RED:
@@ -167,12 +164,12 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_YELLOW:
             uart_send_string("Action: long reverse + R90\r\n");
-            reverse_timed(mL, mR, REVERSE_MS_LONG);
+            reverse_timed(mL, mR, one_square_ms);
             turnRight90(mL, mR);
             break;
         case COLOUR_PINK:
             uart_send_string("Action: long reverse + L90\r\n");
-            reverse_timed(mL, mR, REVERSE_MS_LONG);
+            reverse_timed(mL, mR, one_square_ms);
             turnLeft90(mL, mR);
             break;
         case COLOUR_ORANGE:
@@ -207,27 +204,24 @@ void main(void)
     DC_motor motorL, motorR;
     motor_init(&motorL, &motorR);
 
-    /* load threshold from EEPROM */
-    uint16_t threshold;
-    if (ee_read(COLOR_CALIB_ADDR_MAGIC) == COLOR_CALIB_MAGIC) {
-        threshold = ee_read16(COLOR_CALIB_ADDR_THRESHOLD);
-        uart_send_string("Color calib loaded\r\n");
-    } else {
-        threshold = DEFAULT_THRESHOLD;
-        uart_send_string("No color calib - default threshold\r\n");
-    }
-
-    /* load arc timing from EEPROM */
+    /* load motor calibration from EEPROM */
     uint16_t arc_ms;
+    uint16_t fwd_ms;
     if (ee_read(CALIB_ADDR_MAGIC) == CALIB_MAGIC) {
         arc_ms = ee_read16(CALIB_ADDR_ARC_MS);
+        fwd_ms = ee_read16(CALIB_ADDR_FWD_MS);
         uart_send_string("Motor calib loaded\r\n");
     } else {
-        arc_ms = DEFAULT_ARC_MS;
+        arc_ms = ARC_DEFAULT_MS;
+        fwd_ms = FWD_DEFAULT_MS;
         uart_send_string("No motor calib - default timing\r\n");
     }
+    dc_motor_set_turn_ms(arc_ms);
 
-    color_int_init(threshold);
+    color_led_on();
+    __delay_ms(200);
+    uint16_t ambient = color_sample_ambient(8u);
+    color_int_init(ambient);
 
     __delay_ms(2000);
     uart_send_string("Starting...\r\n");
@@ -275,9 +269,9 @@ void main(void)
             for (;;) {}
         }
 
-        execute_instruction(result, &motorL, &motorR, arc_ms);
+        execute_instruction(result, &motorL, &motorR, fwd_ms);
 
-        color_int_init(threshold);
+        color_int_init(ambient);
         __delay_ms(200);
     }
 }
