@@ -124,8 +124,10 @@ void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 1;
     for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
-        mL->power = i;
-        mR->power = i;
+        unsigned char left  = i;
+        unsigned char right = (i > FWD_RIGHT_BIAS) ? (unsigned char)(i - FWD_RIGHT_BIAS) : 0u;
+        mL->power = left;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(10);

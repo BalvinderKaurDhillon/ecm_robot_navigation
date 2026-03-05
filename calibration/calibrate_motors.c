@@ -133,11 +133,11 @@ static void calib_fwd(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR)
 static void calib_turn(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR)
 {
     p_data->arc_duration_ms = ARC_DEFAULT_MS;
-    uart_send_string("P2:TURN +/-=adjust t=test s=save\r\n");
+    uart_send_string("P2:TURN 180 +/-=adjust t=test s=save\r\n");
     flash_led(3, 100, 100);
 
     for (;;) {
-        print_prompt("TURN:", p_data->arc_duration_ms);
+        print_prompt("TURN_180:", p_data->arc_duration_ms);
         char c = uart_read_char();
         uart_send_char(c);
         uart_send_string("\r\n");
@@ -151,17 +151,17 @@ static void calib_turn(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR)
                     p_data->arc_duration_ms -= ARC_STEP_MS;
                 break;
             case 't':
-                uart_send_string("RIGHT...\r\n");
+                uart_send_string("RIGHT 180 TEST...\r\n");
                 turn_test(p_mL, p_mR, p_data->arc_duration_ms, 1);
                 uart_send_string("Wait 5s...\r\n");
                 delay_ms_var(5000);
-                uart_send_string("LEFT...\r\n");
+                uart_send_string("LEFT 180 TEST...\r\n");
                 turn_test(p_mL, p_mR, p_data->arc_duration_ms, 0);
                 uart_send_string("Done\r\n");
                 break;
             case 's':
                 ee_write16(CALIB_ADDR_ARC_MS, p_data->arc_duration_ms);
-                uart_send_string("TURN saved\r\n");
+                uart_send_string("TURN_180 saved\r\n");
                 return;
             default:
                 break;
@@ -174,7 +174,7 @@ void calib_run(CalibData_t *p_data, DC_motor *p_mL, DC_motor *p_mR)
     flash_led(5, 200, 200);
     calib_fwd(p_data, p_mL, p_mR);
     calib_turn(p_data, p_mL, p_mR);
-    uart_send_string("Calibration complete\r\n");
+    uart_send_string("Calibration (180-based) complete\r\n");
 }
 
 void main(void)
@@ -197,7 +197,7 @@ void main(void)
     ee_write(CALIB_ADDR_MAGIC, 0xFF);
 
     CalibData_t calib;
-    uart_send_string("Motor calibration\r\n");
+    uart_send_string("Motor calibration (180-based)\r\n");
     calib_run(&calib, &motorL, &motorR);
 
     uart_send_string("Done. Values saved to EEPROM.\r\n");
