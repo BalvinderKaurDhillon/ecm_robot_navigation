@@ -42,7 +42,18 @@ void main(void)
         uart_send_string("ERR: No calib. Run calibration first.\r\n");
         for (;;);
     }
-    dc_motor_set_turn_ms(calib.arc_duration_ms);
+    /* Interpret arc_duration_ms as T_180 and derive 45-degree slice. */
+    uint16_t turn180_ms = calib.arc_duration_ms;
+    uint16_t turn45_ms  = (uint16_t)(turn180_ms / 4u);
+    dc_motor_set_turn_ms(turn45_ms);
+
+    uart_send_string("Motor calib (compound turns). OneSquare=");
+    uart_dec16(calib.one_square_ms);
+    uart_send_string("ms, Turn180=");
+    uart_dec16(turn180_ms);
+    uart_send_string("ms, Turn45=");
+    uart_dec16(turn45_ms);
+    uart_send_string("ms\r\n");
 
     __delay_ms(2000);
 

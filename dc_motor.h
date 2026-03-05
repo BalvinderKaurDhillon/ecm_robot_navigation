@@ -14,8 +14,9 @@
 
 /* Parametric power: tune in one place; per-direction turn reduces slip (e.g. right). */
 #define TURN_POWER              60u
-#define TURN_POWER_LEFT         60u
-#define TURN_POWER_RIGHT        70u
+#define TURN_POWER_LEFT         58u
+#define TURN_POWER_RIGHT        60u
+#define FWD_RIGHT_BIAS          0u
 #define TURN_RAMP_STEP          10u
 #define FWD_POWER               100u
 #define REVERSE_STRAIGHT_POWER  60u
