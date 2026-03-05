@@ -53,4 +53,7 @@ void turn180(DC_motor *mL, DC_motor *mR);
 void reverseArcRight(DC_motor *mL, DC_motor *mR);
 void reverseArcLeft(DC_motor *mL, DC_motor *mR);
 
+/* Timed straight drive at given power (for path retrace/recovery). */
+void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, uint8_t power);
+
 #endif

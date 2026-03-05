@@ -275,3 +275,19 @@ void reverseArcLeft(DC_motor *mL, DC_motor *mR)
 
     __delay_ms(100);
 }
+
+void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, uint8_t power)
+{
+    mL->direction = is_reverse ? 0 : 1;
+    mR->direction = is_reverse ? 0 : 1;
+    for (unsigned char i = 0u; i <= power; i += TURN_RAMP_STEP) {
+        mL->power = i;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
+    }
+    delay_ms_var(ms);
+    stop(mL, mR);
+    __delay_ms(100);
+}
