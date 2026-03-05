@@ -16,7 +16,6 @@
 
 #define _XTAL_FREQ       64000000
 #define MOTOR_FWD_POWER  80u
-#define REVERSE_MS       500u
 #define FWD_ACCUM_MAX    0x3FFFu
 
 
@@ -141,7 +140,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
     switch (colour) {
         case COLOUR_RED:
             uart_send_string("Action: reverse + R90\r\n");
-            rev_ms = REVERSE_MS;
+            rev_ms = one_square_ms;
             reverse_timed(mL, mR, rev_ms);
             turnRight90(mL, mR);
             if (do_record) {
@@ -151,7 +150,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_GREEN:
             uart_send_string("Action: reverse + L90\r\n");
-            rev_ms = REVERSE_MS;
+            rev_ms = one_square_ms;
             reverse_timed(mL, mR, rev_ms);
             turnLeft90(mL, mR);
             if (do_record) {
@@ -161,7 +160,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_BLUE:
             uart_send_string("Action: reverse + 180\r\n");
-            rev_ms = REVERSE_MS;
+            rev_ms = one_square_ms;
             reverse_timed(mL, mR, rev_ms);
             turn180(mL, mR);
             if (do_record) {
@@ -171,7 +170,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_YELLOW:
             uart_send_string("Action: long reverse + R90\r\n");
-            rev_ms = one_square_ms;
+            rev_ms = (uint16_t)(2u * (uint32_t)one_square_ms);
             reverse_timed(mL, mR, rev_ms);
             turnRight90(mL, mR);
             if (do_record) {
@@ -181,7 +180,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_PINK:
             uart_send_string("Action: long reverse + L90\r\n");
-            rev_ms = one_square_ms;
+            rev_ms = (uint16_t)(2u * (uint32_t)one_square_ms);
             reverse_timed(mL, mR, rev_ms);
             turnLeft90(mL, mR);
             if (do_record) {
@@ -191,7 +190,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_ORANGE:
             uart_send_string("Action: reverse + R135\r\n");
-            rev_ms = REVERSE_MS;
+            rev_ms = one_square_ms;
             reverse_timed(mL, mR, rev_ms);
             turnRight135(mL, mR);
             if (do_record) {
@@ -201,7 +200,7 @@ static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
             break;
         case COLOUR_LIGHT_BLUE:
             uart_send_string("Action: reverse + L135\r\n");
-            rev_ms = REVERSE_MS;
+            rev_ms = one_square_ms;
             reverse_timed(mL, mR, rev_ms);
             turnLeft135(mL, mR);
             if (do_record) {
@@ -243,7 +242,7 @@ void main(void)
         fwd_ms = FWD_DEFAULT_MS;
         uart_send_string("No motor calib - default timing\r\n");
     }
-    dc_motor_set_turn_ms(arc_ms);
+    dc_motor_set_turn_ms(arc_ms / 4u);
 
     color_led_on();
     __delay_ms(200);

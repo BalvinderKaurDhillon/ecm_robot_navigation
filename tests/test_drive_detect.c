@@ -50,7 +50,7 @@ void main(void)
         uart_send_string("ERR: No calib. Run calibration first.\r\n");
         for (;;);
     }
-    dc_motor_set_turn_ms(calib.arc_duration_ms);
+    dc_motor_set_turn_ms(calib.arc_duration_ms / 4u);
 
     /* --- sample ambient baseline, then arm interrupt --- */
     __delay_ms(200);
