@@ -124,8 +124,8 @@ void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 1;
     for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
-        unsigned char left  = i;
         unsigned char right = (i > FWD_RIGHT_BIAS) ? (unsigned char)(i - FWD_RIGHT_BIAS) : 0u;
+        unsigned char left = (i > FWD_LEFT_BIAS) ? (unsigned char)(i - FWD_LEFT_BIAS) : 0u;
         mL->power = left;
         mR->power = right;
         setMotorPWM(mL);
@@ -283,13 +283,15 @@ void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, ui
     mL->direction = is_reverse ? 0 : 1;
     mR->direction = is_reverse ? 0 : 1;
     for (unsigned char i = 0u; i <= power; i += TURN_RAMP_STEP) {
-        mL->power = i;
-        mR->power = i;
-        setMotorPWM(mL);
-        setMotorPWM(mR);
-        __delay_ms(5);
-    }
-    delay_ms_var(ms);
-    stop(mL, mR);
-    __delay_ms(100);
+            if (is_reverse) {
+                mL->power = (i > REVERSE_LEFT_BIAS) ? (unsigned char)(i - REVERSE_LEFT_BIAS) : 0u;
+                mR->power = i;
+            } else {
+                mL->power = i;
+                mR->power = i;
+            }
+            setMotorPWM(mL);
+            setMotorPWM(mR);
+            __delay_ms(5);
+        }
 }
