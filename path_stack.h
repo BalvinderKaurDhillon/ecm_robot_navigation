@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "dc_motor.h"
+#include "color.h"
 
 /* Same power for forward/reverse during navigation and retrace (plan: 80). */
 #define PATH_DRIVE_POWER  80u
@@ -30,5 +31,14 @@ uint8_t  path_used(void);
 
 void     path_retrace(DC_motor *p_mL, DC_motor *p_mR);
 void     path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms);
+
+typedef struct {
+    uint8_t rev_mult;
+    uint8_t is_left;
+    uint8_t angle_code;
+} ColorAction_t;
+
+void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
+                         uint16_t one_sq_ms, uint8_t do_record);
 
 #endif

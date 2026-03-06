@@ -58,9 +58,32 @@ static void motor_init(DC_motor *mL, DC_motor *mR)
     mR->negDutyHighByte = (unsigned char *)(&CCPR3H);
 }
 
-static void reverse_timed(DC_motor *mL, DC_motor *mR, uint16_t ms)
+static void blink_done(void)
 {
-    drive_timed(mL, mR, 1u, ms, PATH_DRIVE_POWER);
+    uint8_t i;
+    for (i = 0u; i < 10u; i++) {
+        color_led_on(); __delay_ms(300);
+        color_led_off(); __delay_ms(300);
+    }
+}
+
+static uint8_t handle_black(DC_motor *mL, DC_motor *mR, uint16_t *p_fwd,
+                            uint8_t *p_bcount, uint16_t ambient, uint16_t fwd_ms)
+{
+    (*p_bcount)++;
+    if (*p_bcount >= 3u) {
+        if (*p_fwd > 0u) path_push_move(0u, *p_fwd);
+        path_retrace(mL, mR);
+        return 2u;
+    }
+    if (path_is_empty()) {
+        drive_timed(mL, mR, 1u, *p_fwd, PATH_DRIVE_POWER);
+        *p_fwd = 0u;
+        return 2u;
+    }
+    path_recover(mL, mR, *p_fwd);
+    *p_fwd = 0u;
+    return 1u;
 }
 
 static uint16_t sample_clear_avg(uint8_t n)
@@ -131,93 +154,6 @@ static Colour_t match_profile(const ColorProfile_t *p_meas)
         }
     }
     return (Colour_t)best_idx;
-}
-
-static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
-                                uint16_t one_square_ms, uint8_t do_record)
-{
-    uint16_t rev_ms;
-    switch (colour) {
-        case COLOUR_RED:
-            uart_send_string("Action: reverse + R90\r\n");
-            rev_ms = one_square_ms;
-            reverse_timed(mL, mR, rev_ms);
-            turnRight90(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                if (!path_push_turn(0u, PATH_ANGLE_90)) { color_led_on(); __delay_ms(200); color_led_off(); }
-            }
-            break;
-        case COLOUR_GREEN:
-            uart_send_string("Action: reverse + L90\r\n");
-            rev_ms = one_square_ms;
-            reverse_timed(mL, mR, rev_ms);
-            turnLeft90(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                path_push_turn(1u, PATH_ANGLE_90);
-            }
-            break;
-        case COLOUR_BLUE:
-            uart_send_string("Action: reverse + 180\r\n");
-            rev_ms = one_square_ms;
-            reverse_timed(mL, mR, rev_ms);
-            turn180(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                if (!path_push_turn(0u, PATH_ANGLE_180)) { color_led_on(); __delay_ms(200); color_led_off(); }
-            }
-            break;
-        case COLOUR_YELLOW:
-            uart_send_string("Action: long reverse + R90\r\n");
-            rev_ms = (uint16_t)(2u * (uint32_t)one_square_ms);
-            reverse_timed(mL, mR, rev_ms);
-            turnRight90(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                path_push_turn(0u, PATH_ANGLE_90);
-            }
-            break;
-        case COLOUR_PINK:
-            uart_send_string("Action: long reverse + L90\r\n");
-            rev_ms = (uint16_t)(2u * (uint32_t)one_square_ms);
-            reverse_timed(mL, mR, rev_ms);
-            turnLeft90(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                if (!path_push_turn(1u, PATH_ANGLE_90)) { color_led_on(); __delay_ms(200); color_led_off(); }
-            }
-            break;
-        case COLOUR_ORANGE:
-            uart_send_string("Action: reverse + R135\r\n");
-            rev_ms = one_square_ms;
-            reverse_timed(mL, mR, rev_ms);
-            turnRight135(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                if (!path_push_turn(0u, PATH_ANGLE_135)) { color_led_on(); __delay_ms(200); color_led_off(); }
-            }
-            break;
-        case COLOUR_LIGHT_BLUE:
-            uart_send_string("Action: reverse + L135\r\n");
-            rev_ms = one_square_ms;
-            reverse_timed(mL, mR, rev_ms);
-            turnLeft135(mL, mR);
-            if (do_record) {
-                if (!path_push_move(1u, rev_ms)) { color_led_on(); __delay_ms(200); color_led_off(); }
-                if (!path_push_turn(1u, PATH_ANGLE_135)) { color_led_on(); __delay_ms(200); color_led_off(); }
-            }
-            break;
-        case COLOUR_WHITE:
-            uart_send_string("Action: WHITE - finish\r\n");
-            break;
-        case COLOUR_BLACK:
-            uart_send_string("Action: BLACK - wall\r\n");
-            break;
-        default:
-            uart_send_string("Action: UNKNOWN\r\n");
-            break;
-    }
 }
 
 void main(void)
@@ -297,41 +233,16 @@ void main(void)
 
         if (result == COLOUR_WHITE) {
             uart_send_string("Maze complete.\r\n");
-            if (fwd_accum_ms > 0u && !path_push_move(0u, fwd_accum_ms)) {
-                color_led_on(); __delay_ms(200); color_led_off();
-            }
+            if (fwd_accum_ms > 0u) path_push_move(0u, fwd_accum_ms);
             path_retrace(&motorL, &motorR);
-            for (uint8_t i = 0u; i < 10u; i++) {
-                color_led_on();
-                __delay_ms(300);
-                color_led_off();
-                __delay_ms(300);
-            }
+            blink_done();
             for (;;) {}
         }
 
         if (result == COLOUR_BLACK) {
-            black_count++;
-            if (black_count >= 3u) {
-                if (fwd_accum_ms > 0u && !path_push_move(0u, fwd_accum_ms)) {
-                    color_led_on(); __delay_ms(200); color_led_off();
-                }
-                path_retrace(&motorL, &motorR);
-                for (uint8_t i = 0u; i < 10u; i++) {
-                    color_led_on();
-                    __delay_ms(300);
-                    color_led_off();
-                    __delay_ms(300);
-                }
-                for (;;) {}
-            }
-            if (path_is_empty()) {
-                drive_timed(&motorL, &motorR, 1u, fwd_accum_ms, PATH_DRIVE_POWER);
-                fwd_accum_ms = 0u;
-                for (;;) {}
-            }
-            path_recover(&motorL, &motorR, fwd_accum_ms);
-            fwd_accum_ms = 0u;
+            uint8_t rc = handle_black(&motorL, &motorR, &fwd_accum_ms,
+                                      &black_count, ambient, fwd_ms);
+            if (rc == 2u) { blink_done(); for (;;) {} }
             color_int_init(ambient);
             __delay_ms(200);
             measure_profile(&measured);
@@ -339,30 +250,17 @@ void main(void)
             if (result == COLOUR_WHITE) {
                 uart_send_string("WHITE after recovery\r\n");
                 path_retrace(&motorL, &motorR);
-                for (uint8_t i = 0u; i < 10u; i++) {
-                    color_led_on();
-                    __delay_ms(300);
-                    color_led_off();
-                    __delay_ms(300);
-                }
+                blink_done();
                 for (;;) {}
             }
             if (result != COLOUR_BLACK) black_count = 0u;
-            execute_instruction(result, &motorL, &motorR, fwd_ms, 1u);
-            color_int_init(ambient);
-            __delay_ms(200);
-            continue;
+        } else {
+            if (fwd_accum_ms > 0u) path_push_move(0u, fwd_accum_ms);
+            fwd_accum_ms = 0u;
+            black_count = 0u;
         }
 
-        if (fwd_accum_ms > 0u && !path_push_move(0u, fwd_accum_ms)) {
-            color_led_on();
-            __delay_ms(200);
-            color_led_off();
-        }
-        fwd_accum_ms = 0u;
-        black_count = 0u;
         execute_instruction(result, &motorL, &motorR, fwd_ms, 1u);
-
         color_int_init(ambient);
         __delay_ms(200);
     }

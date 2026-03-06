@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "path_stack.h"
 #include "dc_motor.h"
+#include "color.h"
 
 #define TIME_MS_MAX      0x3FFFu
 #define TURN_FLAG        0x80u
@@ -115,4 +116,30 @@ void path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms)
     if (!path_pop(&is_turn, &dir, &param)) return;
     if (is_turn) return;
     drive_timed(p_mL, p_mR, dir, param, PATH_DRIVE_POWER);
+}
+
+static const ColorAction_t ACTION_TABLE[7] = {
+    {1, 0, PATH_ANGLE_90},   /* RED */
+    {1, 1, PATH_ANGLE_90},   /* GREEN */
+    {1, 0, PATH_ANGLE_180},  /* BLUE */
+    {2, 0, PATH_ANGLE_90},   /* YELLOW */
+    {2, 1, PATH_ANGLE_90},   /* PINK */
+    {1, 0, PATH_ANGLE_135},  /* ORANGE */
+    {1, 1, PATH_ANGLE_135},  /* LIGHT_BLUE */
+};
+
+void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
+                         uint16_t one_sq_ms, uint8_t do_record)
+{
+    if (colour >= 7u) return;
+    const ColorAction_t *a = &ACTION_TABLE[colour];
+    uint16_t rev_ms = one_sq_ms * a->rev_mult;
+
+    drive_timed(mL, mR, 1u, rev_ms, PATH_DRIVE_POWER);
+    exec_turn(mL, mR, a->is_left, a->angle_code);
+
+    if (do_record) {
+        path_push_move(1u, rev_ms);
+        path_push_turn(a->is_left, a->angle_code);
+    }
 }
