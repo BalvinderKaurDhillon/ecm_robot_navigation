@@ -243,7 +243,7 @@ void turn180(DC_motor *mL, DC_motor *mR)
     turnRight45(mL, mR);
 }
 
-void reverseArcRight(DC_motor *mL, DC_motor *mR)
+void reverseArcRight(DC_motor *mL, DC_motor *mR)    
 {
     /* both motors reverse, left faster than right */
     /* this swings the back of the buggy to the right */
@@ -299,4 +299,6 @@ void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, ui
         setMotorPWM(mR);
         __delay_ms(5);
     }
+    delay_ms_var(ms);
+    stop(mL, mR);
 }

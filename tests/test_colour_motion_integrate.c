@@ -260,6 +260,16 @@ void main(void)
         }
 
         execute_instruction(result, &motorL, &motorR, fwd_ms, 1u);
+
+        color_int_clear();
+
+        color_led_on();
+        fullSpeedAhead(&motorL, &motorR);
+        delay_ms_var(fwd_ms);
+        stop(&motorL, &motorR);
+
+        fwd_accum_ms = fwd_ms;
+
         color_int_init(ambient);
         __delay_ms(200);
     }
