@@ -5,9 +5,6 @@
 #include "dc_motor.h"
 #include "color.h"
 
-/* Same power for forward/reverse during navigation and retrace (plan: 80). */
-#define PATH_DRIVE_POWER  80u
-
 /* Angle codes for path_push_turn: 45, 90, 135, 180 deg */
 #define PATH_ANGLE_45     0u
 #define PATH_ANGLE_90     1u

@@ -13,9 +13,7 @@
 #include "eeprom.h"
 #include "calibration/calibration.h"
 
-
 #define _XTAL_FREQ 64000000
-#define MOTOR_FWD_POWER 80u
 
 void main(void)
 {
@@ -62,8 +60,8 @@ void main(void)
     uart_send_string("Driving...\r\n");
 
     /* --- drive forward --- */
-    motorL.power = MOTOR_FWD_POWER;
-    motorR.power = MOTOR_FWD_POWER;
+    motorL.power = FWD_POWER - FWD_LEFT_BIAS;
+    motorR.power = FWD_POWER;
     setMotorPWM(&motorL);
     setMotorPWM(&motorR);
 

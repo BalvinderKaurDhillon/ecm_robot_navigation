@@ -3,6 +3,7 @@
 #include "path_stack.h"
 #include "dc_motor.h"
 #include "color.h"
+#include "calibration/calibration.h"
 
 #define TIME_MS_MAX      0x3FFFu
 #define TURN_FLAG        0x80u
@@ -98,14 +99,15 @@ void path_retrace(DC_motor *p_mL, DC_motor *p_mR)
             dir ^= 1u;
             exec_turn(p_mL, p_mR, dir, (uint8_t)param);
         } else {
-            drive_timed(p_mL, p_mR, dir, param, PATH_DRIVE_POWER);
+            uint8_t pwr = dir ? REVERSE_STRAIGHT_POWER : FWD_POWER;
+            drive_timed(p_mL, p_mR, dir, param, pwr);
         }
     }
 }
 
 void path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms)
 {
-    drive_timed(p_mL, p_mR, 1u, fwd_accum_ms, PATH_DRIVE_POWER);
+    drive_timed(p_mL, p_mR, 1u, fwd_accum_ms, REVERSE_STRAIGHT_POWER);
     if (path_is_empty()) return;
     uint8_t is_turn, dir;
     uint16_t param;
@@ -115,7 +117,8 @@ void path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms)
     exec_turn(p_mL, p_mR, dir, (uint8_t)param);
     if (!path_pop(&is_turn, &dir, &param)) return;
     if (is_turn) return;
-    drive_timed(p_mL, p_mR, dir, param, PATH_DRIVE_POWER);
+    uint8_t pwr = dir ? REVERSE_STRAIGHT_POWER : FWD_POWER;
+    drive_timed(p_mL, p_mR, dir, param, pwr);
 }
 
 static const ColorAction_t ACTION_TABLE[7] = {
@@ -135,7 +138,7 @@ void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
     const ColorAction_t *a = &ACTION_TABLE[colour];
     uint16_t rev_ms = one_sq_ms * a->rev_mult;
 
-    drive_timed(mL, mR, 1u, rev_ms, PATH_DRIVE_POWER);
+    drive_timed(mL, mR, 1u, rev_ms, REVERSE_STRAIGHT_POWER);
     exec_turn(mL, mR, a->is_left, a->angle_code);
 
     if (do_record) {

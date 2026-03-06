@@ -12,6 +12,15 @@
 #define ARC_POWER_OUTER     60u
 #define ARC_POWER_INNER     30u
 
+/* Motor power and bias: tune in one place; used by dc_motor and path_stack */
+#define FWD_POWER               100u
+#define REVERSE_STRAIGHT_POWER  60u
+#define FWD_LEFT_BIAS           3u
+#define REVERSE_LEFT_BIAS       5u
+#define TURN_POWER_LEFT         58u
+#define TURN_POWER_RIGHT        60u
+#define TURN_RAMP_STEP          10u
+
 #define FWD_DEFAULT_MS      500u
 #define ARC_DEFAULT_MS      300u
 

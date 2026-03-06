@@ -78,8 +78,8 @@ static void reverse_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms)
 {
     p_mL->direction = 0;
     p_mR->direction = 0;
-    for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
-        p_mL->power = i;
+    for (unsigned char i = 0u; i <= REVERSE_STRAIGHT_POWER; i += TURN_RAMP_STEP) {
+        p_mL->power = (i > REVERSE_LEFT_BIAS) ? (unsigned char)(i - REVERSE_LEFT_BIAS) : 0u;
         p_mR->power = i;
         setMotorPWM(p_mL);
         setMotorPWM(p_mR);

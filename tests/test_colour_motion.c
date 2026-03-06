@@ -5,7 +5,7 @@
 
 #include <xc.h>
 #include <stdint.h>
-#include "calibration.h"
+#include "calibration/calibration.h"
 #include "eeprom.h"
 #include "dc_motor.h"
 #include "color_led.h"

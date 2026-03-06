@@ -1,6 +1,7 @@
 #include <xc.h>
 #include <stdint.h>
 #include "dc_motor.h"
+#include "calibration/calibration.h"
 
 static uint16_t s_turn_45_ms = TURN_45_MS;
 
@@ -82,15 +83,24 @@ void setMotorPWM(DC_motor *m) {
     }
 }
 
-// Stop faster by decreasing power by 10 instead of 1
+/* Ramp both motors down to 0 in the same number of steps so braking is synchronized */
 void stop(DC_motor *mL, DC_motor *mR) {
-    while(mL->power > 0 || mR->power > 0) {
-        if(mL->power >= 10) mL->power -= 10; else mL->power = 0;
-        if(mR->power >= 10) mR->power -= 10; else mR->power = 0;
+    unsigned char maxP = (mL->power > mR->power) ? mL->power : mR->power;
+    if (maxP == 0) return;
+    unsigned char steps = (maxP + 9u) / 10u;
+    unsigned char stepL = (mL->power + steps - 1u) / steps;
+    unsigned char stepR = (mR->power + steps - 1u) / steps;
+    for (unsigned char s = 0u; s < steps; s++) {
+        if (mL->power > stepL) mL->power -= stepL; else mL->power = 0;
+        if (mR->power > stepR) mR->power -= stepR; else mR->power = 0;
         setMotorPWM(mL);
         setMotorPWM(mR);
-        __delay_ms(5); // Now takes only ~50ms to stop!
+        __delay_ms(5);
     }
+    mL->power = 0;
+    mR->power = 0;
+    setMotorPWM(mL);
+    setMotorPWM(mR);
 }
 
 // Turn left with a faster ramp-up
@@ -119,15 +129,14 @@ void turnRight(DC_motor *mL, DC_motor *mR) {
     }
 }
 
-// Ramp up to full speed much faster
+// Ramp up to full speed with left bias applied
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 1;
     for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
-        unsigned char right = (i > FWD_RIGHT_BIAS) ? (unsigned char)(i - FWD_RIGHT_BIAS) : 0u;
         unsigned char left = (i > FWD_LEFT_BIAS) ? (unsigned char)(i - FWD_LEFT_BIAS) : 0u;
         mL->power = left;
-        mR->power = right;
+        mR->power = i;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(10);
@@ -241,8 +250,8 @@ void reverseArcRight(DC_motor *mL, DC_motor *mR)
     mL->direction = 0;
     mR->direction = 0;
 
-    mL->power = ARC_POWER_HIGH;
-    mR->power = ARC_POWER_LOW;
+    mL->power = ARC_POWER_OUTER;
+    mR->power = ARC_POWER_INNER;
     setMotorPWM(mL);
     setMotorPWM(mR);
 
@@ -263,8 +272,8 @@ void reverseArcLeft(DC_motor *mL, DC_motor *mR)
     mL->direction = 0;
     mR->direction = 0;
 
-    mL->power = ARC_POWER_LOW;
-    mR->power = ARC_POWER_HIGH;
+    mL->power = ARC_POWER_INNER;
+    mR->power = ARC_POWER_OUTER;
     setMotorPWM(mL);
     setMotorPWM(mR);
 
@@ -282,16 +291,12 @@ void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, ui
 {
     mL->direction = is_reverse ? 0 : 1;
     mR->direction = is_reverse ? 0 : 1;
+    unsigned char bias = is_reverse ? REVERSE_LEFT_BIAS : FWD_LEFT_BIAS;
     for (unsigned char i = 0u; i <= power; i += TURN_RAMP_STEP) {
-            if (is_reverse) {
-                mL->power = (i > REVERSE_LEFT_BIAS) ? (unsigned char)(i - REVERSE_LEFT_BIAS) : 0u;
-                mR->power = i;
-            } else {
-                mL->power = i;
-                mR->power = i;
-            }
-            setMotorPWM(mL);
-            setMotorPWM(mR);
-            __delay_ms(5);
-        }
+        mL->power = (i > bias) ? (unsigned char)(i - bias) : 0u;
+        mR->power = i;
+        setMotorPWM(mL);
+        setMotorPWM(mR);
+        __delay_ms(5);
+    }
 }

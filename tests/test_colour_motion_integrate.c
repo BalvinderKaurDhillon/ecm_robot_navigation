@@ -15,7 +15,6 @@
 #include "calibration/calibration.h"
 
 #define _XTAL_FREQ       64000000
-#define MOTOR_FWD_POWER  80u
 #define FWD_ACCUM_MAX    0x3FFFu
 
 
@@ -77,7 +76,7 @@ static uint8_t handle_black(DC_motor *mL, DC_motor *mR, uint16_t *p_fwd,
         return 2u;
     }
     if (path_is_empty()) {
-        drive_timed(mL, mR, 1u, *p_fwd, PATH_DRIVE_POWER);
+        drive_timed(mL, mR, 1u, *p_fwd, REVERSE_STRAIGHT_POWER);
         *p_fwd = 0u;
         return 2u;
     }
@@ -194,8 +193,8 @@ void main(void)
 
     for (;;) {
         color_led_on();
-        motorL.power = MOTOR_FWD_POWER;
-        motorR.power = MOTOR_FWD_POWER;
+        motorL.power = FWD_POWER - FWD_LEFT_BIAS;
+        motorR.power = FWD_POWER;
         motorL.direction = 1;
         motorR.direction = 1;
         setMotorPWM(&motorL);
