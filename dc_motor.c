@@ -103,7 +103,7 @@ void stop(DC_motor *mL, DC_motor *mR) {
     setMotorPWM(mR);
 }
 
-// Turn left with a faster ramp-up
+// Turn left with a faster ramp-up (continuous; caller controls duration and stop)
 void turnLeft(DC_motor *mL, DC_motor *mR) {
     mL->direction = 0;
     mR->direction = 1;
@@ -116,7 +116,7 @@ void turnLeft(DC_motor *mL, DC_motor *mR) {
     }
 }
 
-// Turn right with a faster ramp-up
+// Turn right with a faster ramp-up (continuous; caller controls duration and stop)
 void turnRight(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 0;
@@ -139,32 +139,37 @@ void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
         mR->power = i;
         setMotorPWM(mL);
         setMotorPWM(mR);
-        __delay_ms(10);
+        __delay_ms(5);
     }
 }
 
-void turnRight45(DC_motor *mL, DC_motor *mR)
+/* Single ramp-up + hold + ramp-down + settle for any turn angle.
+ * Matches exactly the structure used by the calibration tool's turn_test().
+ * is_left: 1 = left turn (mL reverse, mR forward), 0 = right.
+ * hold_ms: time at peak power; pass N * s_turn_45_ms for an N*45 degree turn. */
+static void do_turn(DC_motor *mL, DC_motor *mR, uint8_t is_left, uint16_t hold_ms)
 {
-    mL->direction = 1;
-    mR->direction = 0;
+    unsigned char pwr = is_left ? TURN_POWER_LEFT : TURN_POWER_RIGHT;
+    mL->direction = is_left ? 0u : 1u;
+    mR->direction = is_left ? 1u : 0u;
+
     /* ramp up */
-    for (unsigned char i = 0u; i <= TURN_POWER_RIGHT; i += TURN_RAMP_STEP) {
+    for (unsigned char i = 0u; i <= pwr; i += TURN_RAMP_STEP) {
         mL->power = i;
         mR->power = i;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);
     }
-    mL->power = TURN_POWER_RIGHT;
-    mR->power = TURN_POWER_RIGHT;
+    mL->power = pwr;
+    mR->power = pwr;
     setMotorPWM(mL);
     setMotorPWM(mR);
 
-    /* hold for calibrated 45� duration */
-    delay_ms_var(s_turn_45_ms);
+    delay_ms_var(hold_ms);
 
     /* ramp down (safe against unsigned underflow for any power/step combination) */
-    for (unsigned char i = TURN_POWER_RIGHT; i >= TURN_RAMP_STEP; i -= TURN_RAMP_STEP) {
+    for (unsigned char i = pwr; i >= TURN_RAMP_STEP; i -= TURN_RAMP_STEP) {
         mL->power = i;
         mR->power = i;
         setMotorPWM(mL);
@@ -180,84 +185,14 @@ void turnRight45(DC_motor *mL, DC_motor *mR)
     __delay_ms(100);
 }
 
-void turnLeft45(DC_motor *mL, DC_motor *mR)
-{
-    mL->direction = 0;
-    mR->direction = 1;
-    /* ramp up */
-    for (unsigned char i = 0u; i <= TURN_POWER_LEFT; i += TURN_RAMP_STEP) {
-        mL->power = i;
-        mR->power = i;
-        setMotorPWM(mL);
-        setMotorPWM(mR);
-        __delay_ms(5);
-    }
-    mL->power = TURN_POWER_LEFT;
-    mR->power = TURN_POWER_LEFT;
-    setMotorPWM(mL);
-    setMotorPWM(mR);
-
-    /* hold for calibrated 45� duration */
-    delay_ms_var(s_turn_45_ms);
-
-    /* ramp down (safe against unsigned underflow for any power/step combination) */
-    for (unsigned char i = TURN_POWER_LEFT; i >= TURN_RAMP_STEP; i -= TURN_RAMP_STEP) {
-        mL->power = i;
-        mR->power = i;
-        setMotorPWM(mL);
-        setMotorPWM(mR);
-        __delay_ms(5);
-    }
-    mL->power = 0u;
-    mR->power = 0u;
-    setMotorPWM(mL);
-    setMotorPWM(mR);
-
-    /* settle */
-    __delay_ms(100);
-}
-
-void turnRight90(DC_motor *mL, DC_motor *mR)
-{
-    turnRight45(mL, mR);
-    turnRight45(mL, mR);
-}
-
-void turnLeft90(DC_motor *mL, DC_motor *mR)
-{
-    turnLeft45(mL, mR);
-    turnLeft45(mL, mR);
-}
-
-void turnRight135(DC_motor *mL, DC_motor *mR)
-{
-    turnRight45(mL, mR);
-    turnRight45(mL, mR);
-    turnRight45(mL, mR);
-}
-
-void turnLeft135(DC_motor *mL, DC_motor *mR)
-{
-    turnLeft45(mL, mR);
-    turnLeft45(mL, mR);
-    turnLeft45(mL, mR);
-}
-
-void turn180(DC_motor *mL, DC_motor *mR)
-{
-    turnRight45(mL, mR);
-    turnRight45(mL, mR);
-    turnRight45(mL, mR);
-    turnRight45(mL, mR);
-}
-
-void turnLeft180(DC_motor *mL, DC_motor *mR)
-{
-    turnLeft45(mL, mR);
-    turnLeft45(mL, mR);
-    turnLeft45(mL, mR);
-    turnLeft45(mL, mR);
-}
+void turnRight45(DC_motor *mL, DC_motor *mR)  { do_turn(mL, mR, 0u, s_turn_45_ms); }
+void turnLeft45(DC_motor *mL, DC_motor *mR)   { do_turn(mL, mR, 1u, s_turn_45_ms); }
+void turnRight90(DC_motor *mL, DC_motor *mR)  { do_turn(mL, mR, 0u, 2u * s_turn_45_ms); }
+void turnLeft90(DC_motor *mL, DC_motor *mR)   { do_turn(mL, mR, 1u, 2u * s_turn_45_ms); }
+void turnRight135(DC_motor *mL, DC_motor *mR) { do_turn(mL, mR, 0u, 3u * s_turn_45_ms); }
+void turnLeft135(DC_motor *mL, DC_motor *mR)  { do_turn(mL, mR, 1u, 3u * s_turn_45_ms); }
+void turn180(DC_motor *mL, DC_motor *mR)      { do_turn(mL, mR, 0u, 4u * s_turn_45_ms); }
+void turnLeft180(DC_motor *mL, DC_motor *mR)  { do_turn(mL, mR, 1u, 4u * s_turn_45_ms); }
 
 void reverseArcRight(DC_motor *mL, DC_motor *mR)    
 {
