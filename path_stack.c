@@ -50,7 +50,8 @@ static void exec_turn(DC_motor *p_mL, DC_motor *p_mR, uint8_t is_left, uint8_t a
             else turnRight135(p_mL, p_mR);
             break;
         case PATH_ANGLE_180:
-            turn180(p_mL, p_mR);
+            if (is_left) turnLeft180(p_mL, p_mR);
+            else turn180(p_mL, p_mR);
             break;
         default:
             break;
@@ -155,6 +156,7 @@ void path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms)
     exec_turn(p_mL, p_mR, dir, (uint8_t)param);
     if (!path_pop(&is_turn, &dir, &param)) return;
     if (is_turn) return;
+    dir ^= 1u;
     uint8_t pwr = dir ? REVERSE_STRAIGHT_POWER : FWD_POWER;
     drive_timed(p_mL, p_mR, dir, param, pwr);
 }

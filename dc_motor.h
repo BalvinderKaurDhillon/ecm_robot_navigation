@@ -38,6 +38,7 @@ void turnLeft90(DC_motor *mL, DC_motor *mR);
 void turnRight135(DC_motor *mL, DC_motor *mR);
 void turnLeft135(DC_motor *mL, DC_motor *mR);
 void turn180(DC_motor *mL, DC_motor *mR);
+void turnLeft180(DC_motor *mL, DC_motor *mR);
 
 // arc functions
 void reverseArcRight(DC_motor *mL, DC_motor *mR);
