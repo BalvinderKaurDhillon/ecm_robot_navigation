@@ -292,6 +292,7 @@ void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, ui
     mL->direction = is_reverse ? 0 : 1;
     mR->direction = is_reverse ? 0 : 1;
     unsigned char bias = is_reverse ? REVERSE_LEFT_BIAS : FWD_LEFT_BIAS;
+    /* Ramp up */
     for (unsigned char i = 0u; i <= power; i += TURN_RAMP_STEP) {
         mL->power = (i > bias) ? (unsigned char)(i - bias) : 0u;
         mR->power = i;

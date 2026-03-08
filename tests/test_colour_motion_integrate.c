@@ -233,6 +233,9 @@ void main(void)
         if (result == COLOUR_WHITE) {
             uart_send_string("Maze complete.\r\n");
             if (fwd_accum_ms > 0u) path_push_move(0u, fwd_accum_ms);
+            uart_send_string("Path entries before retrace: ");
+            uart_dec16(path_used());
+            uart_send_string("\r\n");
             path_retrace(&motorL, &motorR);
             blink_done();
             for (;;) {}
