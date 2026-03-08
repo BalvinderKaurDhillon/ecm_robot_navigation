@@ -4,10 +4,32 @@
 #include "dc_motor.h"
 #include "color.h"
 #include "calibration/calibration.h"
+#include "uart.h"
 
 #define TIME_MS_MAX      0x3FFFu
 #define TURN_FLAG        0x80u
 #define DIR_BIT          0x40u
+
+#define DEBUG_BUF_SIZE   8u
+static char s_dbg_buf[DEBUG_BUF_SIZE];
+
+static void dbg_print_u16(uint16_t v)
+{
+    char *p = s_dbg_buf;
+    uint16_t div = 10000u;
+    uint8_t started = 0u;
+    while (div > 0u) {
+        uint8_t d = (uint8_t)(v / div);
+        if (d != 0u || started || div == 1u) {
+            *p++ = (char)('0' + d);
+            started = 1u;
+        }
+        v %= div;
+        div /= 10u;
+    }
+    *p = '\0';
+    uart_send_string(s_dbg_buf);
+}
 
 static PathEntry_t s_stack[PATH_MAX_ENTRIES];
 static uint8_t s_top;
@@ -90,6 +112,10 @@ uint8_t path_used(void)
 
 void path_retrace(DC_motor *p_mL, DC_motor *p_mR)
 {
+    uart_send_string("Retrace: ");
+    dbg_print_u16((uint16_t)path_used());
+    uart_send_string(" entries\r\n");
+
     turn180(p_mL, p_mR);
     while (!path_is_empty()) {
         uint8_t is_turn, dir;
@@ -97,12 +123,24 @@ void path_retrace(DC_motor *p_mL, DC_motor *p_mR)
         if (!path_pop(&is_turn, &dir, &param)) break;
         if (is_turn) {
             dir ^= 1u;
+            uart_send_string("Pop: TURN ");
+            uart_send_string(dir ? "left " : "right ");
+            if (param == 0u) uart_send_string("45");
+            else if (param == 1u) uart_send_string("90");
+            else if (param == 2u) uart_send_string("135");
+            else uart_send_string("180");
+            uart_send_string("\r\n");
             exec_turn(p_mL, p_mR, dir, (uint8_t)param);
         } else {
+            uart_send_string("Pop: MOVE ");
+            uart_send_string(dir ? "rev " : "fwd ");
+            dbg_print_u16(param);
+            uart_send_string("ms\r\n");
             uint8_t pwr = dir ? REVERSE_STRAIGHT_POWER : FWD_POWER;
             drive_timed(p_mL, p_mR, dir, param, pwr);
         }
     }
+    uart_send_string("Retrace done\r\n");
 }
 
 void path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms)
