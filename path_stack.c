@@ -116,7 +116,6 @@ void path_retrace(DC_motor *p_mL, DC_motor *p_mR)
     dbg_print_u16((uint16_t)path_used());
     uart_send_string(" entries\r\n");
 
-    turn180(p_mL, p_mR);
     while (!path_is_empty()) {
         uint8_t is_turn, dir;
         uint16_t param;
@@ -132,6 +131,7 @@ void path_retrace(DC_motor *p_mL, DC_motor *p_mR)
             uart_send_string("\r\n");
             exec_turn(p_mL, p_mR, dir, (uint8_t)param);
         } else {
+            dir ^= 1u;
             uart_send_string("Pop: MOVE ");
             uart_send_string(dir ? "rev " : "fwd ");
             dbg_print_u16(param);
