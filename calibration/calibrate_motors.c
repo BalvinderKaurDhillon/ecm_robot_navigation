@@ -78,9 +78,10 @@ static void reverse_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms)
 {
     p_mL->direction = 0;
     p_mR->direction = 0;
-    for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
+    for (unsigned char i = 0u; i <= REVERSE_STRAIGHT_POWER; i += TURN_RAMP_STEP) {
+        unsigned char right = (unsigned char)(i + REVERSE_RIGHT_BIAS);
         p_mL->power = i;
-        p_mR->power = i;
+        p_mR->power = right;
         setMotorPWM(p_mL);
         setMotorPWM(p_mR);
         __delay_ms(10);
@@ -186,13 +187,13 @@ void main(void)
     DC_motor motorL, motorR;
     motorL.power = 0; motorL.direction = 1; motorL.brakemode = 1;
     motorL.PWMperiod = 99;
-    motorL.posDutyHighByte = (unsigned char *)(&CCPR2H);
-    motorL.negDutyHighByte = (unsigned char *)(&CCPR1H);
+    motorL.posDutyHighByte = (unsigned char *)(&CCPR1H);
+    motorL.negDutyHighByte = (unsigned char *)(&CCPR2H);
 
     motorR.power = 0; motorR.direction = 1; motorR.brakemode = 1;
     motorR.PWMperiod = 99;
-    motorR.posDutyHighByte = (unsigned char *)(&CCPR4H);
-    motorR.negDutyHighByte = (unsigned char *)(&CCPR3H);
+    motorR.posDutyHighByte = (unsigned char *)(&CCPR3H);
+    motorR.negDutyHighByte = (unsigned char *)(&CCPR4H);
 
     ee_write(CALIB_ADDR_MAGIC, 0xFF);
 

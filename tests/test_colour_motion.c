@@ -5,7 +5,7 @@
 
 #include <xc.h>
 #include <stdint.h>
-#include "calibration.h"
+#include "calibration/calibration.h"
 #include "eeprom.h"
 #include "dc_motor.h"
 #include "color_led.h"
@@ -52,6 +52,7 @@ static void turn_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms, uint8_t 
     const unsigned char turn_power = right ? TURN_POWER_RIGHT : TURN_POWER_LEFT;
     p_mL->direction = right ? 1 : 0;
     p_mR->direction = right ? 0 : 1;
+    /* ramp up */
     for (unsigned char i = 0u; i <= turn_power; i += TURN_RAMP_STEP) {
         p_mL->power = i;
         p_mR->power = i;
@@ -59,9 +60,15 @@ static void turn_test(DC_motor *p_mL, DC_motor *p_mR, uint16_t hold_ms, uint8_t 
         setMotorPWM(p_mR);
         __delay_ms(5);
     }
+    /* ensure motors reach the exact target power even if not divisible by step */
+    p_mL->power = turn_power;
+    p_mR->power = turn_power;
+    setMotorPWM(p_mL);
+    setMotorPWM(p_mR);
     /* Hold at given power for one test turn (target: 180 degrees). */
     delay_ms_var(hold_ms);
-    for (unsigned char i = turn_power; i > 0u; i -= TURN_RAMP_STEP) {
+    /* ramp down (safe against unsigned underflow for any power/step combination) */
+    for (unsigned char i = turn_power; i >= TURN_RAMP_STEP; i -= TURN_RAMP_STEP) {
         p_mL->power = i;
         p_mR->power = i;
         setMotorPWM(p_mL);
@@ -189,13 +196,13 @@ void main(void)
     DC_motor motorL, motorR;
     motorL.power = 0; motorL.direction = 1; motorL.brakemode = 1;
     motorL.PWMperiod = 99;
-    motorL.posDutyHighByte = (unsigned char *)(&CCPR2H);
-    motorL.negDutyHighByte = (unsigned char *)(&CCPR1H);
+    motorL.posDutyHighByte = (unsigned char *)(&CCPR1H);
+    motorL.negDutyHighByte = (unsigned char *)(&CCPR2H);
 
     motorR.power = 0; motorR.direction = 1; motorR.brakemode = 1;
     motorR.PWMperiod = 99;
-    motorR.posDutyHighByte = (unsigned char *)(&CCPR4H);
-    motorR.negDutyHighByte = (unsigned char *)(&CCPR3H);
+    motorR.posDutyHighByte = (unsigned char *)(&CCPR3H);
+    motorR.negDutyHighByte = (unsigned char *)(&CCPR4H);
 
     /* Invalidate previous magic so FWD phase writes fresh values. */
     ee_write(CALIB_ADDR_MAGIC, 0xFF);

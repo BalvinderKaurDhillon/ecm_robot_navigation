@@ -9,16 +9,13 @@
 #include "color_led.h"
 #include "color_int.h"
 #include "dc_motor.h"
+#include "path_stack.h"
 #include "uart.h"
 #include "eeprom.h"
 #include "calibration/calibration.h"
 
 #define _XTAL_FREQ       64000000
-#define MOTOR_FWD_POWER  80u
-#define REVERSE_MS       500u
-#define REVERSE_MS_LONG  750u
-#define DEFAULT_THRESHOLD   25000u
-#define DEFAULT_ARC_MS      300u
+#define FWD_ACCUM_MAX    0x3FFFu
 
 
 
@@ -49,31 +46,43 @@ static void motor_init(DC_motor *mL, DC_motor *mR)
     mL->direction       = 1;
     mL->brakemode       = 1;
     mL->PWMperiod       = 99;
-    mL->posDutyHighByte = (unsigned char *)(&CCPR2H);
-    mL->negDutyHighByte = (unsigned char *)(&CCPR1H);
+    mL->posDutyHighByte = (unsigned char *)(&CCPR1H);
+    mL->negDutyHighByte = (unsigned char *)(&CCPR2H);
 
     mR->power           = 0;
     mR->direction       = 1;
     mR->brakemode       = 1;
     mR->PWMperiod       = 99;
-    mR->posDutyHighByte = (unsigned char *)(&CCPR4H);
-    mR->negDutyHighByte = (unsigned char *)(&CCPR3H);
+    mR->posDutyHighByte = (unsigned char *)(&CCPR3H);
+    mR->negDutyHighByte = (unsigned char *)(&CCPR4H);
 }
 
-static void reverse_timed(DC_motor *mL, DC_motor *mR, uint16_t ms)
+static void blink_done(void)
 {
-    mL->direction = 0;
-    mR->direction = 0;
-    for (unsigned char i = 0u; i <= 60u; i += 10u) {
-        mL->power = i;
-        mR->power = i;
-        setMotorPWM(mL);
-        setMotorPWM(mR);
-        __delay_ms(5);
+    uint8_t i;
+    for (i = 0u; i < 10u; i++) {
+        color_led_on(); __delay_ms(300);
+        color_led_off(); __delay_ms(300);
     }
-    delay_ms_var(ms);
-    stop(mL, mR);
-    __delay_ms(100);
+}
+
+static uint8_t handle_black(DC_motor *mL, DC_motor *mR, uint16_t *p_fwd,
+                            uint8_t *p_bcount, uint16_t ambient, uint16_t fwd_ms)
+{
+    (*p_bcount)++;
+    if (*p_bcount >= 3u) {
+        if (*p_fwd > 0u) path_push_move(0u, *p_fwd);
+        path_retrace(mL, mR);
+        return 2u;
+    }
+    if (path_is_empty()) {
+        drive_timed(mL, mR, 1u, *p_fwd, REVERSE_STRAIGHT_POWER);
+        *p_fwd = 0u;
+        return 2u;
+    }
+    path_recover(mL, mR, *p_fwd);
+    *p_fwd = 0u;
+    return 1u;
 }
 
 static uint16_t sample_clear_avg(uint8_t n)
@@ -146,57 +155,6 @@ static Colour_t match_profile(const ColorProfile_t *p_meas)
     return (Colour_t)best_idx;
 }
 
-static void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
-                                uint16_t arc_ms)
-{
-    switch (colour) {
-        case COLOUR_RED:
-            uart_send_string("Action: reverse + R90\r\n");
-            reverse_timed(mL, mR, REVERSE_MS);
-            turnRight90(mL, mR);
-            break;
-        case COLOUR_GREEN:
-            uart_send_string("Action: reverse + L90\r\n");
-            reverse_timed(mL, mR, REVERSE_MS);
-            turnLeft90(mL, mR);
-            break;
-        case COLOUR_BLUE:
-            uart_send_string("Action: reverse + 180\r\n");
-            reverse_timed(mL, mR, REVERSE_MS);
-            turn180(mL, mR);
-            break;
-        case COLOUR_YELLOW:
-            uart_send_string("Action: long reverse + R90\r\n");
-            reverse_timed(mL, mR, REVERSE_MS_LONG);
-            turnRight90(mL, mR);
-            break;
-        case COLOUR_PINK:
-            uart_send_string("Action: long reverse + L90\r\n");
-            reverse_timed(mL, mR, REVERSE_MS_LONG);
-            turnLeft90(mL, mR);
-            break;
-        case COLOUR_ORANGE:
-            uart_send_string("Action: reverse + R135\r\n");
-            reverse_timed(mL, mR, REVERSE_MS);
-            turnRight135(mL, mR);
-            break;
-        case COLOUR_LIGHT_BLUE:
-            uart_send_string("Action: reverse + L135\r\n");
-            reverse_timed(mL, mR, REVERSE_MS);
-            turnLeft135(mL, mR);
-            break;
-        case COLOUR_WHITE:
-            uart_send_string("Action: WHITE - finish\r\n");
-            break;
-        case COLOUR_BLACK:
-            uart_send_string("Action: BLACK - wall\r\n");
-            break;
-        default:
-            uart_send_string("Action: UNKNOWN\r\n");
-            break;
-    }
-}
-
 void main(void)
 {
     uart_init();
@@ -207,43 +165,45 @@ void main(void)
     DC_motor motorL, motorR;
     motor_init(&motorL, &motorR);
 
-    /* load threshold from EEPROM */
-    uint16_t threshold;
-    if (ee_read(COLOR_CALIB_ADDR_MAGIC) == COLOR_CALIB_MAGIC) {
-        threshold = ee_read16(COLOR_CALIB_ADDR_THRESHOLD);
-        uart_send_string("Color calib loaded\r\n");
-    } else {
-        threshold = DEFAULT_THRESHOLD;
-        uart_send_string("No color calib - default threshold\r\n");
-    }
-
-    /* load arc timing from EEPROM */
+    /* load motor calibration from EEPROM */
     uint16_t arc_ms;
+    uint16_t fwd_ms;
     if (ee_read(CALIB_ADDR_MAGIC) == CALIB_MAGIC) {
         arc_ms = ee_read16(CALIB_ADDR_ARC_MS);
+        fwd_ms = ee_read16(CALIB_ADDR_FWD_MS);
         uart_send_string("Motor calib loaded\r\n");
     } else {
-        arc_ms = DEFAULT_ARC_MS;
+        arc_ms = ARC_DEFAULT_MS;
+        fwd_ms = FWD_DEFAULT_MS;
         uart_send_string("No motor calib - default timing\r\n");
     }
+    dc_motor_set_turn_ms(arc_ms / 4u);
 
-    color_int_init(threshold);
+    color_led_on();
+    __delay_ms(200);
+    uint16_t ambient = color_sample_ambient(8u);
+    color_int_init(ambient);
 
+    path_init();
     __delay_ms(2000);
     uart_send_string("Starting...\r\n");
 
+    uint16_t fwd_accum_ms = 0u;
+    uint8_t black_count = 0u;
+
     for (;;) {
-        /* drive forward */
         color_led_on();
-        motorL.power = MOTOR_FWD_POWER;
-        motorR.power = MOTOR_FWD_POWER;
+        motorL.power = FWD_POWER;
+        motorR.power = FWD_POWER + FWD_RIGHT_BIAS;
         motorL.direction = 1;
         motorR.direction = 1;
         setMotorPWM(&motorL);
         setMotorPWM(&motorR);
 
-        /* wait for card */
-        while (!color_int_triggered()) {}
+        while (!color_int_triggered()) {
+            __delay_ms(1);
+            if (fwd_accum_ms < FWD_ACCUM_MAX) fwd_accum_ms++;
+        }
 
         stop(&motorL, &motorR);
         color_int_clear();
@@ -272,12 +232,48 @@ void main(void)
 
         if (result == COLOUR_WHITE) {
             uart_send_string("Maze complete.\r\n");
+            if (fwd_accum_ms > 0u) path_push_move(0u, fwd_accum_ms);
+            uart_send_string("Path entries before retrace: ");
+            uart_dec16(path_used());
+            uart_send_string("\r\n");
+            path_retrace(&motorL, &motorR);
+            blink_done();
             for (;;) {}
         }
 
-        execute_instruction(result, &motorL, &motorR, arc_ms);
+        if (result == COLOUR_BLACK) {
+            uint8_t rc = handle_black(&motorL, &motorR, &fwd_accum_ms,
+                                      &black_count, ambient, fwd_ms);
+            if (rc == 2u) { blink_done(); for (;;) {} }
+            color_int_init(ambient);
+            __delay_ms(200);
+            measure_profile(&measured);
+            result = match_profile(&measured);
+            if (result == COLOUR_WHITE) {
+                uart_send_string("WHITE after recovery\r\n");
+                path_retrace(&motorL, &motorR);
+                blink_done();
+                for (;;) {}
+            }
+            if (result != COLOUR_BLACK) black_count = 0u;
+        } else {
+            if (fwd_accum_ms > 0u) path_push_move(0u, fwd_accum_ms);
+            fwd_accum_ms = 0u;
+            black_count = 0u;
+        }
 
-        color_int_init(threshold);
+        execute_instruction(result, &motorL, &motorR, fwd_ms, 1u);
+
+        color_int_clear();
+
+        color_led_on();
+        fullSpeedAhead(&motorL, &motorR);
+        delay_ms_var(fwd_ms);
+        stop(&motorL, &motorR);
+
+        fwd_accum_ms = fwd_ms;
+
+        color_int_init(ambient);
         __delay_ms(200);
     }
 }

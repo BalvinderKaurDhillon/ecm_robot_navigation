@@ -9,17 +9,6 @@
 // TO CHANGE ONCE IDENTIFIED
 #define TURN_45_MS  300u
 #define ARC_REVERSE_MS  500u   /* tune until chassis clears card cleanly */
-#define ARC_POWER_HIGH  60u    /* outer wheel power during arc */
-#define ARC_POWER_LOW   30u    /* inner wheel power during arc */
-
-/* Parametric power: tune in one place; per-direction turn reduces slip (e.g. right). */
-#define TURN_POWER              60u
-#define TURN_POWER_LEFT         58u
-#define TURN_POWER_RIGHT        60u
-#define FWD_RIGHT_BIAS          0u
-#define TURN_RAMP_STEP          10u
-#define FWD_POWER               100u
-#define REVERSE_STRAIGHT_POWER  60u
 
 typedef struct DC_motor { //definition of DC_motor structure
     char power;         //motor power, out of 100
@@ -49,9 +38,13 @@ void turnLeft90(DC_motor *mL, DC_motor *mR);
 void turnRight135(DC_motor *mL, DC_motor *mR);
 void turnLeft135(DC_motor *mL, DC_motor *mR);
 void turn180(DC_motor *mL, DC_motor *mR);
+void turnLeft180(DC_motor *mL, DC_motor *mR);
 
 // arc functions
 void reverseArcRight(DC_motor *mL, DC_motor *mR);
 void reverseArcLeft(DC_motor *mL, DC_motor *mR);
+
+/* Timed straight drive at given power (for path retrace/recovery). */
+void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, uint8_t power);
 
 #endif
