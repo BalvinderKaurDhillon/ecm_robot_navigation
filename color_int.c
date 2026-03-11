@@ -4,7 +4,7 @@
 
 /* Fraction above ambient that triggers detection: ambient + (ambient >> DETECT_SHIFT).
  * DETECT_SHIFT=1 means +50%. Decrease for more sensitivity, increase to crash harder. */
-#define DETECT_SHIFT 1u
+#define DETECT_SHIFT 2u
 
 static volatile uint8_t s_card_detected = 0;
 

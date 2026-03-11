@@ -22,8 +22,8 @@
 #define TURN_POWER_RIGHT        45u
 #define TURN_RAMP_STEP          5u
 
-#define FWD_DEFAULT_MS      500u
-#define ARC_DEFAULT_MS      300u
+#define FWD_DEFAULT_MS      1500u
+#define ARC_DEFAULT_MS      660u
 
 #define FWD_STEP_MS         50u
 #define ARC_STEP_MS         20u

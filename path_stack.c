@@ -176,7 +176,7 @@ void execute_instruction(Colour_t colour, DC_motor *mL, DC_motor *mR,
 {
     if (colour >= 7u) return;
     const ColorAction_t *a = &ACTION_TABLE[colour];
-    uint16_t rev_ms = one_sq_ms * a->rev_mult;
+    uint16_t rev_ms = (one_sq_ms * a->rev_mult) >> 2;
 
     drive_timed(mL, mR, 1u, rev_ms, REVERSE_STRAIGHT_POWER);
     exec_turn(mL, mR, a->is_left, a->angle_code);
