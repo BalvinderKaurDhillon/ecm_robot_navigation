@@ -108,8 +108,9 @@ void turnLeft(DC_motor *mL, DC_motor *mR) {
     mL->direction = 0;
     mR->direction = 1;
     for (unsigned char i = 0u; i <= TURN_POWER_LEFT; i += TURN_RAMP_STEP) {
+        unsigned char right = (unsigned char)(i + TURN_RIGHT_BIAS);
         mL->power = i;
-        mR->power = i;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);
@@ -121,22 +122,23 @@ void turnRight(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 0;
     for (unsigned char i = 0u; i <= TURN_POWER_RIGHT; i += TURN_RAMP_STEP) {
+        unsigned char right = (unsigned char)(i + TURN_RIGHT_BIAS);
         mL->power = i;
-        mR->power = i;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);
     }
 }
 
-// Ramp up to full speed with left bias applied
+// Ramp up to full speed with right bias applied
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 1;
     for (unsigned char i = 0u; i <= FWD_POWER; i += TURN_RAMP_STEP) {
-        unsigned char left = (i > FWD_LEFT_BIAS) ? (unsigned char)(i - FWD_LEFT_BIAS) : 0u;
-        mL->power = left;
-        mR->power = i;
+        unsigned char right = (unsigned char)(i + FWD_RIGHT_BIAS);
+        mL->power = i;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);
@@ -155,14 +157,15 @@ static void do_turn(DC_motor *mL, DC_motor *mR, uint8_t is_left, uint16_t hold_m
 
     /* ramp up */
     for (unsigned char i = 0u; i <= pwr; i += TURN_RAMP_STEP) {
+        unsigned char right = (unsigned char)(i + TURN_RIGHT_BIAS);
         mL->power = i;
-        mR->power = i;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);
     }
     mL->power = pwr;
-    mR->power = pwr;
+    mR->power = (unsigned char)(pwr + TURN_RIGHT_BIAS);
     setMotorPWM(mL);
     setMotorPWM(mR);
 
@@ -170,8 +173,9 @@ static void do_turn(DC_motor *mL, DC_motor *mR, uint8_t is_left, uint16_t hold_m
 
     /* ramp down (safe against unsigned underflow for any power/step combination) */
     for (unsigned char i = pwr; i >= TURN_RAMP_STEP; i -= TURN_RAMP_STEP) {
+        unsigned char right = (unsigned char)(i + TURN_RIGHT_BIAS);
         mL->power = i;
-        mR->power = i;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);
@@ -242,11 +246,12 @@ void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, ui
 {
     mL->direction = is_reverse ? 0 : 1;
     mR->direction = is_reverse ? 0 : 1;
-    unsigned char bias = is_reverse ? REVERSE_LEFT_BIAS : FWD_LEFT_BIAS;
+    unsigned char bias = is_reverse ? REVERSE_RIGHT_BIAS : FWD_RIGHT_BIAS;
     /* Ramp up */
     for (unsigned char i = 0u; i <= power; i += TURN_RAMP_STEP) {
-        mL->power = (i > bias) ? (unsigned char)(i - bias) : 0u;
-        mR->power = i;
+        unsigned char right = (unsigned char)(i + bias);
+        mL->power = i;
+        mR->power = right;
         setMotorPWM(mL);
         setMotorPWM(mR);
         __delay_ms(5);

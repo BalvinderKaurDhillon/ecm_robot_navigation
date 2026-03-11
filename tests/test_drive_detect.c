@@ -32,15 +32,15 @@ void main(void)
     motorL.direction          = 1;
     motorL.brakemode          = 1;
     motorL.PWMperiod          = 99;
-    motorL.posDutyHighByte    = (unsigned char *)(&CCPR2H);
-    motorL.negDutyHighByte    = (unsigned char *)(&CCPR1H);
+    motorL.posDutyHighByte    = (unsigned char *)(&CCPR1H);
+    motorL.negDutyHighByte    = (unsigned char *)(&CCPR2H);
 
     motorR.power              = 0;
     motorR.direction          = 1;
     motorR.brakemode          = 1;
     motorR.PWMperiod          = 99;
-    motorR.posDutyHighByte    = (unsigned char *)(&CCPR4H);
-    motorR.negDutyHighByte    = (unsigned char *)(&CCPR3H);
+    motorR.posDutyHighByte    = (unsigned char *)(&CCPR3H);
+    motorR.negDutyHighByte    = (unsigned char *)(&CCPR4H);
 
     /* --- calibration: must be pre-loaded; run calibration.c standalone first --- */
     CalibData_t calib;
@@ -60,8 +60,8 @@ void main(void)
     uart_send_string("Driving...\r\n");
 
     /* --- drive forward --- */
-    motorL.power = FWD_POWER - FWD_LEFT_BIAS;
-    motorR.power = FWD_POWER;
+    motorL.power = FWD_POWER;
+    motorR.power = FWD_POWER + FWD_RIGHT_BIAS;
     setMotorPWM(&motorL);
     setMotorPWM(&motorR);
 

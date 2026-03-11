@@ -33,15 +33,15 @@ void main(void)
     motorL.power = 0;
     motorL.direction = 1;
     motorL.brakemode = 1;
-    motorL.posDutyHighByte = (unsigned char *)(&CCPR2H);
-    motorL.negDutyHighByte = (unsigned char *)(&CCPR1H);
+    motorL.posDutyHighByte = (unsigned char *)(&CCPR1H);
+    motorL.negDutyHighByte = (unsigned char *)(&CCPR2H);
     motorL.PWMperiod = 99;
 
     motorR.power = 0;
     motorR.direction = 1;
     motorR.brakemode = 1;
-    motorR.posDutyHighByte = (unsigned char *)(&CCPR4H);
-    motorR.negDutyHighByte = (unsigned char *)(&CCPR3H);
+    motorR.posDutyHighByte = (unsigned char *)(&CCPR3H);
+    motorR.negDutyHighByte = (unsigned char *)(&CCPR4H);
     motorR.PWMperiod = 99;
 
     __delay_ms(200);
@@ -50,8 +50,8 @@ void main(void)
 
     __delay_ms(2000);
 
-    motorL.power = FWD_POWER - FWD_LEFT_BIAS;
-    motorR.power = FWD_POWER;
+    motorL.power = FWD_POWER;
+    motorR.power = FWD_POWER + FWD_RIGHT_BIAS;
     setMotorPWM(&motorL);
     setMotorPWM(&motorR);
 

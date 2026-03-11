@@ -46,15 +46,15 @@ static void motor_init(DC_motor *mL, DC_motor *mR)
     mL->direction       = 1;
     mL->brakemode       = 1;
     mL->PWMperiod       = 99;
-    mL->posDutyHighByte = (unsigned char *)(&CCPR2H);
-    mL->negDutyHighByte = (unsigned char *)(&CCPR1H);
+    mL->posDutyHighByte = (unsigned char *)(&CCPR1H);
+    mL->negDutyHighByte = (unsigned char *)(&CCPR2H);
 
     mR->power           = 0;
     mR->direction       = 1;
     mR->brakemode       = 1;
     mR->PWMperiod       = 99;
-    mR->posDutyHighByte = (unsigned char *)(&CCPR4H);
-    mR->negDutyHighByte = (unsigned char *)(&CCPR3H);
+    mR->posDutyHighByte = (unsigned char *)(&CCPR3H);
+    mR->negDutyHighByte = (unsigned char *)(&CCPR4H);
 }
 
 static void blink_done(void)
@@ -193,8 +193,8 @@ void main(void)
 
     for (;;) {
         color_led_on();
-        motorL.power = FWD_POWER - FWD_LEFT_BIAS;
-        motorR.power = FWD_POWER;
+        motorL.power = FWD_POWER;
+        motorR.power = FWD_POWER + FWD_RIGHT_BIAS;
         motorL.direction = 1;
         motorR.direction = 1;
         setMotorPWM(&motorL);
