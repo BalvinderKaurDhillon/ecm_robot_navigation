@@ -1,4 +1,4 @@
-## Mine Navigation Search and Rescue — Project Report
+## Mine Navigation Search and Rescue: Project Report
 
 ### Problem Statement
 
@@ -24,9 +24,45 @@ The system is built around a **PIC18F67K40** microcontroller running at 64 MHz, 
 
 ---
 
+### Toolchain and Build Instructions
+
+The project is built with **MPLAB X IDE** and the **XC8** compiler, targeting the **PIC18F67K40** at 64 MHz (external oscillator with 4× PLL: `FEXTOSC = HS`, `RSTOSC = EXTOSC_4PLL`).
+
+Three separate programs each provide their own `main()`. Only one can be included in a build at a time. The other two must be excluded from the MPLAB X project source list:
+
+- **`main.c`**: Deployed maze-solving application.
+- **`calibration/calibrate_motors.c`**: Interactive motor timing calibration (forward and 180° turn).
+- **`calibration/calibrate_colors.c`**: Interactive colour profile calibration.
+
+Test programs in the **`tests/`** folder also each have their own `main()` and are built the same way: include only the desired test file and exclude the others.
+
+You need a **UART terminal at 19200 baud** for calibration prompts and debug output. Typical workflow: flash `calibrate_motors.c`, tune forward and turn times, then save to EEPROM. Flash `calibrate_colors.c`, present each colour card in order and save profiles. Then flash `main.c` to run the maze.
+
+---
+
+### Colour-to-Instruction Mapping
+
+Navigation actions are determined by the detected card colour according to the following table:
+
+| Colour     | Action                                                          |
+| ---------- | --------------------------------------------------------------- |
+| Red        | Reverse 1/4 square, turn right 90°                               |
+| Green      | Reverse 1/4 square, turn left 90°                              |
+| Blue       | Reverse 1/4 square, turn 180°                                  |
+| Yellow     | Reverse 1 square, turn right 90°                                |
+| Pink       | Reverse 1 square, turn left 90°                                 |
+| Orange     | Reverse 1/4 square, turn right 135°                              |
+| Light blue | Reverse 1/4 square, turn left 135°                               |
+| White      | Record final forward segment, retrace entire path back to start  |
+| Black      | Dead-end: reverse out, undo last turn+move via `path_recover()` |
+
+The reverse distance is expressed in quarter-squares. The formula is `rev_ms = (one_sq_ms * rev_mult) >> 2`. The short reverse re-centres the buggy at the card before turning.
+
+---
+
 ### Control Architecture
 
-The buggy follows a **sense–decide–act** loop. Initialisation prepares all peripherals and calibration data; the main loop then drives, detects cards, identifies colours, and executes actions while updating a path stack.
+The buggy runs a **sense–decide–act** loop: at startup we initialise peripherals and load calibration data, then the main loop drives forward, detects cards, identifies colours, and executes the matching action while updating the path stack.
 
 ```mermaid
 flowchart TD
@@ -70,6 +106,44 @@ flowchart TD
 
 ---
 
+### Hardware and Pin Assignments
+
+| Function              | PIC18F67K40 pin | Notes                                      |
+| --------------------- | ---------------- | ------------------------------------------ |
+| **Motor PWM** (Timer 2, 10 kHz, CCP1–4 via PPS) | | |
+| Left motor forward    | RE2              | CCP1                                       |
+| Left motor reverse    | RE4              | CCP2                                       |
+| Right motor forward   | RC7              | CCP3                                       |
+| Right motor reverse   | RG6              | CCP4                                       |
+| **I²C** (MSSP2, 100 kHz, open-drain) | | |
+| SDA                   | RD5              |                                            |
+| SCL                   | RD6              |                                            |
+| **UART** (EUSART4, 19200 baud via PPS) | | |
+| TX                    | RC0              |                                            |
+| RX                    | RC1              |                                            |
+| **Colour click RGB LEDs** (digital outputs) | | |
+| Red LED               | RG0              |                                            |
+| Green LED             | RE7              |                                            |
+| Blue LED              | RA3              |                                            |
+| **Colour sensor interrupt** | RB0        | INT0, falling edge, card detection         |
+| **Battery sense**     | RF7              | ADC channel, 1/3 resistor divider           |
+
+---
+
+### EEPROM Layout
+
+- **Motor calibration region (addresses 0–4)**  
+  - Addr 0: magic byte (`0xCA` when valid).  
+  - Addr 1–2: `one_square_ms` (uint16, little-endian), forward drive time for one grid square.  
+  - Addr 3–4: `arc_duration_ms` (uint16, little-endian), 180° turn duration.
+
+- **Colour calibration region (addresses 16–45)**  
+  - Addr 16: magic byte (`0xCB` when valid).  
+  - Addr 17–18: clear-channel interrupt threshold (uint16, little-endian).  
+  - Addr 19–45: nine 3-byte colour profiles (`seq_r`, `seq_g`, `seq_b`), in order: Red, Green, Blue, Yellow, Pink, Orange, Light blue, White, Black.
+
+---
+
 ### Main Functions and Files
 
 #### Core Drivers
@@ -79,7 +153,7 @@ flowchart TD
 | `uart.c` / `uart.h` | UART initialisation and send/receive routines at 19200 baud. Used for debug output, calibration prompts, and battery readout. |
 | `i2c.c` / `i2c.h` | I²C master driver for the TCS34725 colour sensor. Provides start, stop, read, and write primitives. |
 | `eeprom.c` / `eeprom.h` | Read/write access to internal EEPROM. Stores motor timing, colour profiles, thresholds, and magic values. |
-| `color.c` / `color.h` | TCS34725 driver and colour classification. Performs sequential single-LED measurements (Clear under R/G/B LEDs), normalises to 0–255 ratios, and uses nearest-neighbour classification with squared Euclidean distance over 9 calibrated profiles. |
+| `color.c` / `color.h` | TCS34725 driver and colour classification. Performs sequential single-LED measurements (Clear under R/G/B LEDs), normalises to 0–255 ratios, and nearest-neighbour classification over 9 profiles. The main application (`main.c`) uses Manhattan distance in its own `match_profile()`. The `color.c`’s `identify_colour()` uses squared Euclidean. |
 | `color_led.c` / `color_led.h` | Controls the RGB illumination LEDs via GPIO, supporting red-only, green-only, blue-only, all-on, and all-off modes. |
 | `color_int.c` / `color_int.h` | Configures the colour sensor’s Clear-channel interrupt relative to ambient (ambient + margin), sets up INT0, and exposes simple “card detected” and “clear” functions. |
 | `dc_motor.c` / `dc_motor.h` | 4-channel PWM motor driver and movement primitives. Provides ramped start/stop, timed straight segments, reverse arcs, and point turns at 45/90/135/180 degrees using a calibrated 45° time base. |
@@ -89,41 +163,47 @@ flowchart TD
 | File | Description |
 |------|-------------|
 | `path_stack.c` / `path_stack.h` | Path recording and retrace engine. Encodes forward segments and turns on a stack, maps colours to motion scripts (`execute_instruction`), and implements retrace by popping, inverting, and replaying entries when white is detected. |
-| Main application (e.g. `tests/test_colour_motion_integrate.c`) | Orchestrates the sense–decide–act loop: drive forward, wait for INT0, stop and settle, measure and classify colour, execute the mapped reverse/turn action, update the path stack, and trigger retrace on white. |
+| `main.c` | Main application. Orchestrates the sense–decide–act loop: drive forward, wait for INT0, stop and settle, measure and classify colour, execute the mapped reverse/turn action, update the path stack, and trigger retrace on white. |
 
 #### Calibration and Test Utilities
 
 | File | Description |
 |------|-------------|
 | `calibration/calibration.h` | Central header for calibration constants and EEPROM layout (motor timings, power levels and biases, colour profile region, and magic bytes). |
-| `calibration/calibrate_colors.c` | Interactive colour calibration. For each card colour, prompts over UART, performs sequential RGB measurements, normalises the Clear readings to 0–255 ratios, and writes 3-byte profiles plus a threshold to EEPROM. |
-| `test_manual_color.c` | Manual test that waits for Enter, reads a single card, prints the detected colour, and executes the corresponding reverse + turn motion. Demonstrates the full pipeline in a controlled way. |
-| `tests/test_colour_detection.c` | Tests sensing and classification only, printing detected colours over UART without moving the buggy. |
+| `calibration/calibrate_motors.c` | Stand-alone motor calibration. Interactive UART prompts: adjust forward time and 180° turn time with +/-, test with `t`, save to EEPROM with `s`. Build as sole main (exclude `main.c` and `calibrate_colors.c`). |
+| `calibration/calibrate_colors.c` | Interactive colour calibration. For each of the 9 card colours, prompts over UART, performs sequential RGB measurements, normalises to 0–255 ratios, and writes 3-byte profiles to EEPROM. Build as sole main when calibrating. |
+| `test_manual_color.c` | Manual test (root-level). Waits for Enter, reads a single card, prints the detected colour, and executes the corresponding reverse + turn. Same role as `tests/test_manual_color.c`. One may be a duplicate. |
+| `tests/test_uart.c` | Sends "UART OK: NNNNN" (5-digit counter) every 500 ms to verify UART transmit. |
+| `tests/test_led.c` | Cycles the RGB colour LED through red, green, blue (1 s each), then all on (2 s) and off (1 s). Repeats indefinitely. |
+| `tests/test_i2c.c` | I²C diagnostic: tests address ACK, bus collision flag, device ID read, and clear-channel value. Prints results over UART every 2 s. |
+| `tests/test_colour_detection.c` | Tests sensing and classification only: press Enter to read a card, prints raw/normalised values and identified colour over UART without moving the buggy. |
 | `tests/test_drive_detect.c` | Drives forward until the colour interrupt fires, then stops and reads the colour. Verifies interrupt-based detection during motion. |
+| `tests/test_colour_motion.c` | Full pipeline integration: drive forward, detect card, reverse-arc, execute colour-mapped turn. Useful for tuning turn timing and verifying the pipeline. |
+| `tests/test_manual_color.c` | Press Enter to read one card, print colour over UART, and run the corresponding motor action (reverse + turn). |
+| `tests/test_arc.c` | Tests reverse arcs and combined arc+turn sequences (e.g. red = arc right + R90, green = arc left + L90). |
+| `tests/test_compound_turns.c` | Tests 45/90/135/180° turns and verifies opposite turns cancel. Includes full card-sequence simulation. |
+| `tests/test_motor_threshold.c` | Drives forward and stops when the TCS34725 Clear channel exceeds the detection threshold (card reflects light). |
 | `tests/test_battery_vsense.c` | Configures the VSENSE ADC channel, converts ADC counts to battery voltage using the known divider and Vref, and prints `Vbat=x.xxV` every second as a simple battery monitor. |
 
 ---
 
 ### Key Design Choices and Limitations
 
-- **Sequential RGB using the Clear channel**: The system reads the Clear channel under red, green, and blue LED illumination separately, then normalises to a 3-byte (R,G,B) ratio. This greatly improves separation between colours compared to a single white-light reading, and is reasonably robust to ambient brightness, but still depends on sensor–card distance and similar lighting conditions between calibration and runs.
+| Limitation | What happened | Demo |
+|------------|---------------|------|
+| **Turn calibration** | Only the 180° turn duration is calibrated; the 45° base is derived as one quarter and scaled for 90°, 135°, and 180°. Testing showed non-deterministic turn behaviour (frequent overshoot on 90°). Higher turn power increased non-linearity; lower power sometimes failed to overcome floor friction. Calibrating each angle separately in EEPROM would capture the real non-linearity. | [video]() |
+| **Colour classification** | The main application uses Manhattan distance in `main.c`'s `match_profile()` (cheap to compute). The buggy showed consistent misclassifications that shifted between calibration sessions (e.g. pink/light blue read as white, orange as red before hand-in; on testing day, orange as white and red as orange). Different lighting between calibration and test likely contributed; the paper hood was not used. Other groups achieved adequate colour reading with white-LED-only. A different distance metric or confidence threshold could improve robustness. | [video]() |
+| **Interrupt threshold** | The card-detection threshold is ambient plus a fixed margin (e.g. 25%). In practice it was often too low: the buggy sometimes failed to stop on angled or black walls. Lowering it further caused stopping at varying distances and hurt colour read quality. The threshold was kept biased toward reliable colour reads over stopping at black. Adaptive or dual-threshold tuning would help both. | [video]() |
+| **Battery compensation** | Battery voltage can be read via VSENSE, but the application does not adjust motor power or timing when below calibration level. As the pack drained during long runs, turn and forward timing drifted noticeably. Scaling motor power up as voltage drops would keep behaviour more consistent. | [video]() |
+| **Lost mode (three-black retrace)** | The design retraces to start after three consecutive black detections. This did not trigger reliably. Causes include black misclassification (see above) and the recovery logic: the consecutive-black counter resets when the post-recovery re-read is not black, and when the re-read is still black but the count is below three, the code still drives forward. Fixing it would require not resetting the counter on that re-read and handling the "still black after recovery" case explicitly. | [video]() |
 
-- **Nearest-neighbour classification in RGB space**: For runtime classification, each measured (R,G,B) ratio is compared to 9 stored profiles using **squared Euclidean (Pythagorean) distance**, and the smallest distance is chosen. This is simple, fast, and works well for the small number of classes, but does not provide a confidence score or adapt automatically if profiles drift.
-
-- **Open-loop motion control**: All distances and angles are time-based (no encoders or IMU). The 45° turn duration is derived from an interactive 180° calibration and reused for 90°, 135°, and 180° turns. As a result, motion is sensitive to battery voltage, surface friction, and mechanical asymmetry, and small errors accumulate over multiple segments.
-
-- **Interrupt-based card detection**: The colour sensor’s Clear-channel interrupt is configured relative to an ambient baseline so the buggy can drive without polling. This keeps the main loop simple and responsive, but the fixed threshold is a trade-off between false triggers and missed detections.
-
-- **Battery monitoring via VSENSE**: A resistor divider and ADC channel provide an estimate of battery voltage (e.g. 4.26–4.30 V when near full) without extra hardware. This is sufficient to distinguish “full vs low” and to observe voltage droop under load, but it is not a full state-of-charge model.
-
----
 
 ### Future Improvements
 
-1. **Closed-loop motion**: Add wheel encoders or a low-cost IMU to close the loop on distance and angle, reducing drift and improving path retrace accuracy.
-2. **Battery-aware control**: Use VSENSE readings in the main application to adapt motor power and timing as the battery discharges, making behaviour more consistent across charge levels.
-3. **Asymmetric turn calibration**: Calibrate left and right turns independently (and possibly 45/90/135/180 degrees separately) and store these values in EEPROM, instead of assuming perfect linearity from a single 180° measurement.
-4. **Path simplification**: Simplify the recorded path before retrace (for example, by merging consecutive forwards and cancelling opposite turns) to reduce error accumulation and improve efficiency.
-5. **Improved calibration UX**: Replace UART key-based calibration for turning with on-board buttons or a host-side UI so extra cables do not affect the mechanical behaviour and calibration is easier for users.
-6. **Richer colour metrics**: Further investigate colour metrics in RGB space, including explicitly comparing squared Euclidean (“Pythagorean”) distance with other simple metrics under different ambient conditions and card distances, to improve classification robustness.
+1. **Per-angle turn calibration**: Calibrate 45°, 90°, 135°, and 180° turns independently and store each duration in EEPROM instead of deriving them from a single 180° value, to account for non-linear motor response.
+2. **Colour detection**: Use the paper hood to normalise lighting. Shorten or replace the sequential R/G/B cycle (e.g. try white-LED-only like other groups). Experiment with alternative distance metrics and a confidence threshold to reject ambiguous reads.
+3. **Interrupt threshold**: Implement an adaptive or dual-threshold scheme so the buggy stops reliably on approach (including non-perpendicular and black walls) without stopping too early and degrading colour reads.
+4. **Battery-aware compensation**: Scale motor power (and optionally timing) from VSENSE so that behaviour stays consistent as the battery discharges relative to calibration voltage.
+5. **Lost-mode logic**: Avoid resetting the consecutive-black counter on the post-recovery re-read. When the re-read is still black, re-enter the recovery path (e.g. count it as another black) instead of driving forward.
+6. **Closed-loop motion**: Add wheel encoders or a low-cost IMU to close the loop on distance and angle, reducing drift and improving retrace accuracy.
 
