@@ -1,3 +1,8 @@
+/*
+ * test_led.c
+ * Cycles the RGB color LED through red, green, blue (1 s each), then
+ * all on (2 s) and off (1 s). Repeats indefinitely.
+ */
 #include <xc.h>
 #include <stdint.h>
 #include "color_led.h"

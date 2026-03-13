@@ -1,3 +1,8 @@
+/*
+ * test_uart.c
+ * Basic UART TX test. Continuously sends "UART OK: NNNNN" (5-digit counter)
+ * every 500 ms to verify UART transmit.
+ */
 #include <xc.h>
 #include <stdint.h>
 #include "uart.h"

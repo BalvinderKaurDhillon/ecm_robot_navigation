@@ -1,3 +1,9 @@
+/*
+ * test_compound_turns.c
+ * Tests compound turn maneuvers (8x45, 90, 135, 180 degrees) and verifies
+ * that opposite turns cancel and return to the original heading. Includes
+ * a full card sequence simulation (R90 L90 180 R135 L135). Requires calibration.
+ */
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
 #pragma config WDTE = OFF

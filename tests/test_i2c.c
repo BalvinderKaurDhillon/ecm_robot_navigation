@@ -1,3 +1,9 @@
+/*
+ * test_i2c.c
+ * I2C diagnostic loop for the TCS3471 color sensor. Tests address ACK,
+ * bus collision flag (BCL2IF), device ID read, and clear-channel value.
+ * Prints results over UART every 2 seconds.
+ */
 #include <xc.h>
 #include <stdint.h>
 #include "i2c.h"

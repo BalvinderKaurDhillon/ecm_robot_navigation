@@ -1,3 +1,10 @@
+/*
+ * test_arc.c
+ * Tests reverse arc maneuvers and combined arc+turn sequences. Verifies that
+ * the buggy clears a card when reversing (arc right/left) and performs the
+ * full red (arc right + R90) and green (arc left + L90) card sequences.
+ * Requires calibration; place buggy 3-4 cm from wall or card.
+ */
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
 #pragma config WDTE = OFF
