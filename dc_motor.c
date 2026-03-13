@@ -1,3 +1,14 @@
+/*
+ * File:   dc_motor.c
+ * Description: Implements the DC motor driver for a two-motodrive buggy. Handles PWM setup on four CCP channels, ramped
+ *              start/stop to avoid current spikes, point turns at multiples
+ *              of 45 degrees using a calibrated time base, and reverse arcs
+ *              for backing away from colour cards.
+ * Input: Motor struct pointers, turn timing from calibration.
+ * Output: PWM duty cycle changes that physically drive the motors.
+ * Assumptions: initDCmotorsPWM() is called once at startup before any moves.
+ */
+
 #include <xc.h>
 #include <stdint.h>
 #include "dc_motor.h"
@@ -5,11 +16,14 @@
 
 static uint16_t s_turn_45_ms = TURN_45_MS;
 
+/* Software millisecond delay using a variable count (since __delay_ms needs a constant). */
 void delay_ms_var(uint16_t ms) { while (ms--) { __delay_ms(1); } }
 
+/* Store the calibrated number of milliseconds that equals a 45-degree turn. */
 void dc_motor_set_turn_ms(uint16_t ms) { s_turn_45_ms = ms; }
 
 
+/* Set up Timer 2 and four CCP modules for 10 kHz PWM on the motor pins. */
 void initDCmotorsPWM(unsigned int PWMperiod){
     // Clear analog select (default is analog on POR)
     ANSELEbits.ANSELE2 = 0;
@@ -61,6 +75,7 @@ void initDCmotorsPWM(unsigned int PWMperiod){
     CCP4CONbits.FMT=1; CCP4CONbits.CCP4MODE=0b1100; CCP4CONbits.EN=1; 
 }
 
+/* Write the PWM duty cycle for one motor based on its power, direction, and brake mode. */
 void setMotorPWM(DC_motor *m) {
     // (Keep your existing setMotorPWM code here! It is correct.)
     unsigned char posDuty, negDuty; 
@@ -83,7 +98,7 @@ void setMotorPWM(DC_motor *m) {
     }
 }
 
-/* Ramp both motors down to 0 in the same number of steps so braking is synchronized */
+/* Gradually ramp both motors to zero power so braking is smooth. */
 void stop(DC_motor *mL, DC_motor *mR) {
     unsigned char maxP = (mL->power > mR->power) ? mL->power : mR->power;
     if (maxP == 0) return;
@@ -103,7 +118,7 @@ void stop(DC_motor *mL, DC_motor *mR) {
     setMotorPWM(mR);
 }
 
-// Turn left with a faster ramp-up (continuous; caller controls duration and stop)
+/* Begin a continuous left turn (caller must stop). Left motor reverses. */
 void turnLeft(DC_motor *mL, DC_motor *mR) {
     mL->direction = 0;
     mR->direction = 1;
@@ -117,7 +132,7 @@ void turnLeft(DC_motor *mL, DC_motor *mR) {
     }
 }
 
-// Turn right with a faster ramp-up (continuous; caller controls duration and stop)
+/* Begin a continuous right turn (caller must stop). Right motor reverses. */
 void turnRight(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 0;
@@ -131,7 +146,7 @@ void turnRight(DC_motor *mL, DC_motor *mR) {
     }
 }
 
-// Ramp up to full speed with right bias applied
+/* Ramp both motors up to full forward speed with right-wheel bias. */
 void fullSpeedAhead(DC_motor *mL, DC_motor *mR) {
     mL->direction = 1;
     mR->direction = 1;
@@ -198,10 +213,9 @@ void turnLeft135(DC_motor *mL, DC_motor *mR)  { do_turn(mL, mR, 1u, 3u * s_turn_
 void turn180(DC_motor *mL, DC_motor *mR)      { do_turn(mL, mR, 0u, 4u * s_turn_45_ms); }
 void turnLeft180(DC_motor *mL, DC_motor *mR)  { do_turn(mL, mR, 1u, 4u * s_turn_45_ms); }
 
+/* Reverse in a curve to the right (left motor faster) to clear a card. */
 void reverseArcRight(DC_motor *mL, DC_motor *mR)    
 {
-    /* both motors reverse, left faster than right */
-    /* this swings the back of the buggy to the right */
     mL->direction = 0;
     mR->direction = 0;
 
@@ -220,10 +234,9 @@ void reverseArcRight(DC_motor *mL, DC_motor *mR)
     __delay_ms(100);
 }
 
+/* Reverse in a curve to the left (right motor faster) to clear a card. */
 void reverseArcLeft(DC_motor *mL, DC_motor *mR)
 {
-    /* both motors reverse, right faster than left */
-    /* this swings the back of the buggy to the left */
     mL->direction = 0;
     mR->direction = 0;
 
@@ -242,6 +255,7 @@ void reverseArcLeft(DC_motor *mL, DC_motor *mR)
     __delay_ms(100);
 }
 
+/* Drive straight for a set duration; used during path retrace. */
 void drive_timed(DC_motor *mL, DC_motor *mR, uint8_t is_reverse, uint16_t ms, uint8_t power)
 {
     mL->direction = is_reverse ? 0 : 1;

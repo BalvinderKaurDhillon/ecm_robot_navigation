@@ -1,3 +1,14 @@
+/*
+ * File:   test_colour_motion.c
+ * Description: Test program that links colour detection to motor actions.
+ *              Calibrates the 45-degree turn time, then loops: drive forward,
+ *              detect a card, reverse-arc, and execute the colour-mapped turn.
+ *              Useful for tuning turn timing and verifying the full pipeline.
+ * Input: Colour sensor via I2C; motors via PWM.
+ * Output: Motor actions corresponding to detected colours; UART debug log.
+ * Assumptions: Calibration profiles in EEPROM; motors initialised.
+ */
+
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
 #pragma config WDTE = OFF

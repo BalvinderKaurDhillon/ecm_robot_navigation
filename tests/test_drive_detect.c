@@ -1,3 +1,14 @@
+/*
+ * File:   test_drive_detect.c
+ * Description: Integration test for driving and card detection. The buggy
+ *              drives forward until the colour sensor interrupt fires,
+ *              then reads the colour and executes the matching motor action.
+ *              This tests the interrupt-based detection during actual motion.
+ * Input: Colour sensor interrupt on INT0; I2C colour data.
+ * Output: Motor actions; UART debug log of detected colours.
+ * Assumptions: Calibration in EEPROM; colour interrupt armed before driving.
+ */
+
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
 #pragma config WDTE = OFF

@@ -30,12 +30,12 @@ Assumptions: All timing values are in milliseconds. Motor power values are
 /* --- Motor power and straight-line bias constants --- */
 // These are shared between dc_motor.c, path_stack.c, and main.c so they stay in sync
 #define FWD_POWER               30u  // Drive power for forward motion (out of 100)
-#define REVERSE_STRAIGHT_POWER  28u  // Drive power for straight reverse motion
+#define REVERSE_STRAIGHT_POWER  30u  // Drive power for straight reverse motion
 #define FWD_RIGHT_BIAS          2u   // Extra power added to right motor to correct left drift going forward
-#define REVERSE_RIGHT_BIAS      0u   // Extra power for right motor during reverse (currently no bias needed)
+#define REVERSE_RIGHT_BIAS      3u   // Extra power for right motor during reverse (currently no bias needed)
 #define TURN_RIGHT_BIAS         0u   // Extra power for right motor during turns
-#define TURN_POWER_LEFT         45u  // Power level for left-turn maneuver
-#define TURN_POWER_RIGHT        45u  // Power level for right-turn maneuver
+#define TURN_POWER_LEFT         50u  // Power level for left-turn maneuver
+#define TURN_POWER_RIGHT        55u  // Power level for right-turn maneuver
 #define TURN_RAMP_STEP          5u   // Power increment per step when ramping turns up or down
 
 /* --- Default timing values (used when EEPROM has not been calibrated) --- */

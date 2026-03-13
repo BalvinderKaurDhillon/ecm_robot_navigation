@@ -1,3 +1,14 @@
+/*
+ * File:   test_battery_vsense.c
+ * Description: Test program for battery voltage sensing using the ADC.
+ *              Reads the battery voltage through a resistor divider,
+ *              converts to millivolts, and prints it over UART so we
+ *              can check the reading against a multimeter.
+ * Input: ADC reading from the voltage sense pin.
+ * Output: Battery voltage in mV printed via UART.
+ * Assumptions: The resistor divider ratio matches the #define values.
+ */
+
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
 #pragma config WDTE   = OFF
@@ -9,26 +20,18 @@
 #include "color_led.h"
 
 #define _XTAL_FREQ 64000000u
-#define VSENSE_ADPCH      0x00u     /* ANA0 as default; change if BAT-VSENSE is elsewhere */
+#define VSENSE_ADPCH      0x00u     
 
-/* Divider: Vsense = Vbat * (Rbottom / (Rtop + Rbottom)).
- * README says Vsense = Vbat / 3 ⇒ Vbat = Vsense * 3.
- */
+
 #define VSENSE_DIV_NUM    1u
 #define VSENSE_DIV_DEN    3u
 
 /* ADC and voltage constants */
-#define VDD_MV            5000u     /* assume 5.0 V PIC supply; adjust if using 3.3 V */
-#define ADC_MAX_COUNTS    1023u     /* 10-bit ADC */
-
-/* Battery status thresholds for 1S Li-ion/LiPo (3.7 V nominal).
- * These are only used for the header print; main loop just reports voltage. */
-#define BAT_OK_MV         4000u     /* >= 4.0 V: good */
-#define BAT_LOW_MV        3700u     /* 3.7–4.0 V: low but usable */
-#define BAT_CRIT_MV       3400u     /* < 3.4 V: critical */
-
-/* ===== UART decimal helper ===== */
-
+#define VDD_MV            3300u    
+#define ADC_MAX_COUNTS    1023u     
+#define BAT_OK_MV         4000u    
+#define BAT_LOW_MV        3700u     
+#define BAT_CRIT_MV       3400u    
 #define BUF_SIZE 16
 static char s_buf[BUF_SIZE];
 
@@ -50,16 +53,15 @@ static void uart_dec16(uint16_t v)
     uart_send_string(s_buf);
 }
 
-/* Print v in millivolts as X.YY V */
+
 static void uart_print_mV_as_V(uint16_t mV)
 {
     uint16_t whole = mV / 1000u;
-    uint16_t frac  = mV % 1000u;      /* 0–999 */
-    uint16_t frac2 = (frac + 5u) / 10u; /* round to 2 decimals */
+    uint16_t frac  = mV % 1000u;    
+    uint16_t frac2 = (frac + 5u) / 10u; 
 
     uart_dec16(whole);
     uart_send_char('.');
-    /* ensure exactly 2 digits */
     if (frac2 < 10u) {
         uart_send_char('0');
         uart_dec16(frac2);

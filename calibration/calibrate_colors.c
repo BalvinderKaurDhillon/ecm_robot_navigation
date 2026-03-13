@@ -1,7 +1,12 @@
 /*
- * Color calibration: sequential R/G/B LED illumination per card.
- * For each card, take Clear-channel averages under each single LED.
- * Normalize to 0-255 ratios and store 3 bytes per color in EEPROM.
+ * File:   calibrate_colors.c
+ * Description: Calibration tool for the colour sensor. Walks the user
+ *              through all 9 colour cards via UART prompts, measures the
+ *              sequential R/G/B Clear-channel values under each LED,
+ *              normalises them to 0-255, and saves the profiles to EEPROM.
+ * Input: UART Enter key to advance; colour sensor via I2C.
+ * Output: 3-byte colour profiles written to EEPROM; UART log of results.
+ * Assumptions: Colour sensor, LEDs, and UART are initialised in main().
  */
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
@@ -29,6 +34,7 @@ static const char * const s_color_names[NUM_CARDS] = {
     "ORANGE", "LIGHT_BLUE", "WHITE", "BLACK"
 };
 
+/* Print a uint16 as decimal text over UART. */
 static void uart_dec16(uint16_t v)
 {
     char *p = s_buf;
@@ -47,6 +53,7 @@ static void uart_dec16(uint16_t v)
     uart_send_string(s_buf);
 }
 
+/* Print a UART prompt asking the user to place the next colour card. */
 static void prompt_card(uint8_t n)
 {
     uart_send_string("Place ");
@@ -54,6 +61,7 @@ static void prompt_card(uint8_t n)
     uart_send_string(" card at 3-4cm, press Enter\r\n");
 }
 
+/* Block until the user presses Enter (carriage return or newline). */
 static void wait_for_enter(void)
 {
     for (;;) {
@@ -77,6 +85,7 @@ static uint16_t sample_clear_avg(uint8_t n_samples)
     return (uint16_t)(sum / n_samples);
 }
 
+/* Write a 3-byte colour profile to EEPROM at the correct offset for card idx. */
 static void write_profile(uint8_t idx, const ColorProfile_t *p_prof)
 {
     uint8_t base = COLOR_CALIB_ADDR_PROFILES + (idx * COLOR_PROFILE_SIZE);

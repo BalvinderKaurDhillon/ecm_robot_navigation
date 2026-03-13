@@ -210,13 +210,13 @@ void path_recover(DC_motor *p_mL, DC_motor *p_mR, uint16_t fwd_accum_ms)
 // Color-to-action table: indexed by Colour_t (0=RED ... 6=LIGHT_BLUE).
 // Each entry defines how many quarter-squares to reverse, which way to turn, and the angle
 static const ColorAction_t ACTION_TABLE[7] = {
-    {1, 0, PATH_ANGLE_90},   // RED:        reverse 1/4 square, turn right 90
-    {1, 1, PATH_ANGLE_90},   // GREEN:      reverse 1/4 square, turn left 90
-    {1, 0, PATH_ANGLE_180},  // BLUE:       reverse 1/4 square, turn right 180
-    {2, 0, PATH_ANGLE_90},   // YELLOW:     reverse 2/4 square, turn right 90
-    {2, 1, PATH_ANGLE_90},   // PINK:       reverse 2/4 square, turn left 90
-    {1, 0, PATH_ANGLE_135},  // ORANGE:     reverse 1/4 square, turn right 135
-    {1, 1, PATH_ANGLE_135},  // LIGHT_BLUE: reverse 1/4 square, turn left 135
+    {1, 0, PATH_ANGLE_90},   /* RED */
+    {1, 1, PATH_ANGLE_90},   /* GREEN */
+    {1, 0, PATH_ANGLE_180},  /* BLUE */
+    {4, 0, PATH_ANGLE_90},   /* YELLOW */
+    {4, 1, PATH_ANGLE_90},   /* PINK */
+    {1, 0, PATH_ANGLE_135},  /* ORANGE */
+    {1, 1, PATH_ANGLE_135},  /* LIGHT_BLUE */
 };
 
 // Look up the action for the detected colour, execute the reverse+turn maneuver,
