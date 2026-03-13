@@ -1,3 +1,17 @@
+/*
+ * File:   color.c
+ * Description: Driver for the TCS34725 colour sensor over I2C. Uses a
+ *              sequential single-LED illumination method: shines R, G, B
+ *              LEDs one at a time, reads the Clear channel under each, then
+ *              normalises the three readings into a ratio-based profile.
+ *              Identifies the colour card by finding the nearest calibrated
+ *              profile using squared Euclidean distance.
+ * Input: I2C data from the TCS34725 (Clear, Red, Green, Blue channels).
+ * Output: A Colour_t enum value representing the identified colour.
+ * Assumptions: I2C and the colour click are initialised before use.
+ *              Calibration profiles have been stored in EEPROM.
+ */
+
 #include <xc.h>
 #include <stdint.h>
 #include "color.h"
@@ -37,11 +51,13 @@ static ColorProfile_t color_read_sequential(void);
 static Colour_t identify_colour(const ColorProfile_t *p_v);
 Colour_t read_colour_with_retry(void);
 
+/* Load the 9 calibrated colour profiles from EEPROM into RAM. */
 void color_load_calibration(void)
 {
     s_color_calib_valid = color_calib_load(s_profiles);
 }
 
+/* Initialise the TCS34725 sensor: power on, set integration time and gain. */
 void color_click_init(void)
 {   
     I2C_2_Master_Init();
@@ -54,6 +70,7 @@ void color_click_init(void)
     __delay_ms(110);                            /* wait for first valid cycle */
 }
 
+/* Write a single byte to a TCS34725 register over I2C. */
 void color_writetoaddr(char address, char value)
 {
     I2C_2_Master_Start();
@@ -63,6 +80,7 @@ void color_writetoaddr(char address, char value)
     I2C_2_Master_Stop();
 }
 
+/* Read the 16-bit Red channel register from the sensor. */
 uint16_t color_read_Red(void)
 {
     uint16_t tmp;
@@ -77,6 +95,7 @@ uint16_t color_read_Red(void)
     return tmp;
 }
 
+/* Read the 16-bit Clear channel register from the sensor. */
 uint16_t color_read_Clear(void)
 {
     uint16_t tmp;
@@ -92,6 +111,7 @@ uint16_t color_read_Clear(void)
 }
 
 
+/* Read the 16-bit Green channel register from the sensor. */
 uint16_t color_read_Green(void)
 {
     uint16_t tmp;
@@ -106,6 +126,7 @@ uint16_t color_read_Green(void)
     return tmp;
 }
 
+/* Read the 16-bit Blue channel register from the sensor. */
 uint16_t color_read_Blue(void)
 {
     uint16_t tmp;
@@ -120,6 +141,7 @@ uint16_t color_read_Blue(void)
     return tmp;
 }
 
+/* Poll the status register until RGBC data is valid or timeout. */
 static uint8_t color_wait_avalid(void)
 {
     uint16_t retries = 500u;
@@ -140,6 +162,7 @@ static uint8_t color_wait_avalid(void)
     return 0u;
 }
 
+/* Burst-read all four RGBC channels from the sensor into p_out. */
 void color_read_RGBC(RGBC_t *p_out)
 {
     uint8_t cl, ch, rl, rh, gl, gh, bl, bh;
@@ -168,6 +191,7 @@ void color_read_RGBC(RGBC_t *p_out)
     p_out->b = (uint16_t)bl | ((uint16_t)bh << 8);
 }
 
+/* Find the closest calibrated profile using squared Euclidean distance. */
 static Colour_t identify_colour(const ColorProfile_t *p_v)
 {
     uint32_t best_dist = 0xFFFFFFFFuL;
@@ -243,6 +267,7 @@ static ColorProfile_t color_read_sequential(void)
     return result;
 }
 
+/* Average the Clear channel over n_samples to get an ambient baseline. */
 uint16_t color_sample_ambient(uint8_t n_samples)
 {
     uint32_t sum = 0u;
@@ -254,6 +279,7 @@ uint16_t color_sample_ambient(uint8_t n_samples)
     return (uint16_t)(sum / n_samples);
 }
 
+/* Set the Clear-channel high threshold for the sensor interrupt. */
 void color_interrupt_init(uint16_t threshold)
 {
     color_writetoaddr(TCS_REG_AILTL, 0x00u);
@@ -264,6 +290,7 @@ void color_interrupt_init(uint16_t threshold)
     color_writetoaddr(TCS_REG_ENABLE, 0x13u);   /* AIEN | AEN | PON */
 }
 
+/* Send the special command to clear the sensor's pending interrupt. */
 void color_interrupt_clear(void)
 {
     I2C_2_Master_Start();
@@ -272,6 +299,7 @@ void color_interrupt_clear(void)
     I2C_2_Master_Stop();
 }
 
+/* Read a colour card up to 3 times; returns COLOUR_UNKNOWN if all fail. */
 Colour_t read_colour_with_retry(void)
 {
     uint8_t attempts = 0u;

@@ -1,3 +1,14 @@
+/*
+ * File:   color.h
+ * Description: Header for the TCS34725 colour sensor driver. Defines the
+ *              RGBC data struct, the Colour_t enum for all nine card colours,
+ *              and function prototypes for sensor init, reading, and matching.
+ * Input: I2C reads from the TCS34725 sensor.
+ * Output: Identified colour as a Colour_t enum value.
+ * Assumptions: I2C bus is initialised. Calibration profiles are stored in
+ *              EEPROM before calling identification functions.
+ */
+
 #ifndef _color_H
 #define _color_H
 

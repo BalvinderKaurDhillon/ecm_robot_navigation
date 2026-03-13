@@ -165,8 +165,8 @@ static const ColorAction_t ACTION_TABLE[7] = {
     {1, 0, PATH_ANGLE_90},   /* RED */
     {1, 1, PATH_ANGLE_90},   /* GREEN */
     {1, 0, PATH_ANGLE_180},  /* BLUE */
-    {2, 0, PATH_ANGLE_90},   /* YELLOW */
-    {2, 1, PATH_ANGLE_90},   /* PINK */
+    {4, 0, PATH_ANGLE_90},   /* YELLOW */
+    {4, 1, PATH_ANGLE_90},   /* PINK */
     {1, 0, PATH_ANGLE_135},  /* ORANGE */
     {1, 1, PATH_ANGLE_135},  /* LIGHT_BLUE */
 };

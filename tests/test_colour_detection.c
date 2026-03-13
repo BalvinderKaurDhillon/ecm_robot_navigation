@@ -1,3 +1,14 @@
+/*
+ * File:   test_colour_detection.c
+ * Description: Standalone test for the colour detection pipeline. Reads a
+ *              colour card using the sequential RGB method and prints the
+ *              raw and normalised values over UART so we can verify the
+ *              sensor readings and nearest-neighbour matching.
+ * Input: Colour sensor via I2C; UART Enter key to trigger a read.
+ * Output: UART log of measured RGB ratios and identified colour name.
+ * Assumptions: Calibration data is already in EEPROM.
+ */
+
 #pragma config FEXTOSC = HS
 #pragma config RSTOSC = EXTOSC_4PLL
 #pragma config WDTE = OFF

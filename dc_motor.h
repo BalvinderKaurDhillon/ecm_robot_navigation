@@ -1,3 +1,13 @@
+/*
+ * File:   dc_motor.h
+ * Description: Header for the DC motor driver. Defines the DC_motor struct,
+ *              timing constants, and prototypes for motor init, PWM control,
+ *              point turns at multiples of 45 degrees, and reverse arcs.
+ * Input: PWM period value; pointers to left/right motor structs.
+ * Output: PWM signals on four CCP channels driving two H-bridge motors.
+ * Assumptions: Timer 2 and CCP1-CCP4 are available on the PIC18F67K40.
+ */
+
 #ifndef _DC_MOTOR_H
 #define _DC_MOTOR_H
 

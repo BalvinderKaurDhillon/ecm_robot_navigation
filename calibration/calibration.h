@@ -1,3 +1,13 @@
+/*
+ * File:   calibration.h
+ * Description: Shared calibration constants and types. Defines EEPROM
+ *              addresses for motor timing and colour profiles, motor power
+ *              tuning parameters, and the CalibData / ColorProfile structs.
+ * Input: None (header only).
+ * Output: None (header only).
+ * Assumptions: EEPROM regions do not overlap between motor and colour data.
+ */
+
 #ifndef _CALIBRATION_H
 #define _CALIBRATION_H
 
@@ -14,12 +24,12 @@
 
 /* Motor power and right-bias: tune in one place; used by dc_motor and path_stack */
 #define FWD_POWER               30u
-#define REVERSE_STRAIGHT_POWER  28u
+#define REVERSE_STRAIGHT_POWER  30u
 #define FWD_RIGHT_BIAS          2u
-#define REVERSE_RIGHT_BIAS      0u
+#define REVERSE_RIGHT_BIAS      2u
 #define TURN_RIGHT_BIAS         0u
-#define TURN_POWER_LEFT         45u
-#define TURN_POWER_RIGHT        45u
+#define TURN_POWER_LEFT         50u
+#define TURN_POWER_RIGHT        55u
 #define TURN_RAMP_STEP          5u
 
 #define FWD_DEFAULT_MS      1500u
