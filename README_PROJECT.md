@@ -207,3 +207,12 @@ flowchart TD
 5. **Lost-mode logic**: Avoid resetting the consecutive-black counter on the post-recovery re-read. When the re-read is still black, re-enter the recovery path (e.g. count it as another black) instead of driving forward.
 6. **Closed-loop motion**: Add wheel encoders or a low-cost IMU to close the loop on distance and angle, reducing drift and improving retrace accuracy.
 
+### Appendix – Maze Scenarios
+- **Maze 1 – Baseline Navigation**  
+  Simple maze used as an initial validation of the full pipeline: **drive → detect card → classify colour → execute motion → record path → retrace**. The buggy completes the maze and retrace with only motor calibration errors. 
+- **Maze 2 – Longer Path**  
+  More complex maze (run in two short videos) designed to stress path length and accumulated error. It shows that the buggy can follow a long sequence of colour instructions and that the path stack logic scales to larger mazes, while small open-loop errors gradually shift the final pose.
+- **Maze 3 – Stress Test for Retrace**  
+  Stress-test maze where the buggy still follows the colour logic and the path stack retrace is logically correct, but undershooting and overshooting of turns cause the final physical position and heading to drift. This directly illustrates the limitations of open-loop timing and motivates closed-loop improvements.
+
+
