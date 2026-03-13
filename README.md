@@ -1,167 +1,233 @@
-# Course project - Mine navigation search and rescue
+## Mine Navigation Search and Rescue: Project Report
 
-## Challenge brief
+### Problem Statement
 
-Your task is to develop an autonomous robot that can navigate a "mine" using a series of instructions coded in coloured cards and return to its starting position.  Your robot must be able to perform the following: 
+An autonomous buggy must navigate a maze of **black walls** using **coloured cards** on the walls as navigation instructions. The buggy must:
 
-1. Navigate towards a coloured card and stop before impacting the card
-1. Read the card colour
-1. Interpret the card colour using a predefined code and perform the navigation instruction
-1. When the final card is reached, navigate back to the starting position
-1. Handle exceptions and return back to the starting position if final card cannot be found
+- Drive forward until it detects a coloured card.
+- Read and identify the card colour.
+- Execute the corresponding navigation instruction.
+- Record the path taken.
+- Upon reaching a white card, retrace the entire path back to the starting position.
 
-## "Mine" environment specification
+The system is built around a **PIC18F67K40** microcontroller running at 64 MHz, with a **TCS34725** colour sensor, an RGB illumination LED, two DC motors driven by an H-bridge, and a single-cell battery monitored via an ADC “VSENSE” input.
 
-A "mine" is contstructed from black plywood walls 100mm high with some walls having coloured cards located on the sides of the maze to assist with navigation. The following colour code is to be used for navigation:
+---
 
-Colour | Instruction
----------|---------
-Red | Turn Right 90
-Green | Turn Left 90
-Blue | Turn 180
-Yellow | Reverse 1 square and turn right 90
-Pink | Reverse 1 square and turn left 90
-Orange | Turn Right 135
-Light blue | Turn Left 135 
-White | Finish (return home)
-Black | Maze wall colour
+### Objectives
 
-Mine courses will vary in difficulty, with the simplest requiring 4 basic moves to navigate. More advanced courses may require 10 or moves to navigate. The mines may have features such as dead ends but colour cards will always direct you to the end of the maze. Once the end of the maze has been reached, you must return to the starting position. An example course to navigate is shown below. You do not know in advance which colours will be in the course or how many.
+1. **Colour detection**: Reliably distinguish 9 colours (red, green, blue, yellow, pink, orange, light blue, white, black) under controlled LED illumination, using calibrated profiles stored in EEPROM.
+2. **Motor control**: Drive straight and perform precise 45/90/135/180 degree turns and fixed reverse distances using calibrated open-loop timing.
+3. **Path recording and retrace**: Record every forward leg and turn onto a stack so the full maze path can be replayed in reverse when white is detected.
+4. **Dead-end handling**: Treat black as a wall, reverse out, and recover using the recorded path instead of getting stuck.
+5. **Calibration and diagnostics**: Provide interactive calibration routines for motors and colours, plus a simple battery monitor, so behaviour is repeatable and easier to debug.
 
-![Navi Diagram](gifs/maze.gif)
+---
 
-## Resources and project submission
+### Toolchain and Build Instructions
 
-To develop your solution you have your Clicker 2 board, buggy and colour click add on board. You must not use any hardware that is not provided as part of this course and you must use the XC8 compiler to compile your C code. 
+The project is built with **MPLAB X IDE** and the **XC8** compiler, targeting the **PIC18F67K40** at 64 MHz (external oscillator with 4× PLL: `FEXTOSC = HS`, `RSTOSC = EXTOSC_4PLL`).
 
-Please use this GitHub repo to manage your software development and submit your project code. 
+Three separate programs each provide their own `main()`. Only one can be included in a build at a time. The other two must be excluded from the MPLAB X project source list:
 
-Final testing will take place in the CAGB foyer and testing areas will be provided around the mechatronics lab. You will not know the exact layout of the maze(s) in advance. You will also be asked to give a short presentation on the testing day.
+- `**main.c`**: Deployed maze-solving application.
+- `**calibration/calibrate_motors.c**`: Interactive motor timing calibration (forward and 180° turn).
+- `**calibration/calibrate_colors.c**`: Interactive colour profile calibration.
 
-## Supplementary technical information
+Test programs in the `**tests/**` folder also each have their own `main()` and are built the same way: include only the desired test file and exclude the others.
 
-### Additional buggy features
+You need a **UART terminal at 19200 baud** for calibration prompts and debug output. Typical workflow: flash `calibrate_motors.c`, tune forward and turn times, then save to EEPROM. Flash `calibrate_colors.c`, present each colour card in order and save profiles. Then flash `main.c` to run the maze.
 
-In addition to the motor drives we explored in lab 6, the buggy contains some additional features that may be of use during the project. The first feature is additional LEDs, controlled through the pins labelled **H.LAMPS**, **M.BEAM**, **BRAKE**, **TURN-L** and **TURN-R**. H.LAMPS turns on the front white LEDs and rear red LEDs, at a reduced brightness. M.BEAM and BRAKE enable you to turn these LEDs on at full brightness. The turn signals have not hardware based brightness control. These LEDs give you a method to provide feedback for debugging, in addition of the LEDs on the clicker board.
+---
 
-![Buggy pinout](gifs/buggy_pins.png)
+### Colour-to-Instruction Mapping
 
-A further feature of the buggy is **BAT-VSENSE** pin which allows you to monitor the batter voltage via an analogue input pin. The battery is connected across a voltage divider, as shown in the diagram below:
+Navigation actions are determined by the detected card colour according to the following table:
 
-![Bat sense](gifs/bat_vsense.png)
 
-The voltage at BAT-VSENSE will always be one third of that at the battery. Measuring this value can be useful for determining if your battery needs charging. You could also use it to calibrate your robot to perform well at different charge levels. 
+| Colour     | Action                                                          |
+| ---------- | --------------------------------------------------------------- |
+| Red        | Reverse 1/4 square, turn right 90°                              |
+| Green      | Reverse 1/4 square, turn left 90°                               |
+| Blue       | Reverse 1/4 square, turn 180°                                   |
+| Yellow     | Reverse 1 square, turn right 90°                                |
+| Pink       | Reverse 1 square, turn left 90°                                 |
+| Orange     | Reverse 1/4 square, turn right 135°                             |
+| Light blue | Reverse 1/4 square, turn left 135°                              |
+| White      | Record final forward segment, retrace entire path back to start |
+| Black      | Dead-end: reverse out, undo last turn+move via `path_recover()` |
 
-### Colour click
 
-The Colour click board contains 2 devices to help with navigation, a tri-colour LED for illumination and a 4 channel RGBC photodiode sensor. This combination of two devices (an illumination source and a sensor) allow you a make measurements of the reflected colour of objects near the sensor. The circuit diagram for the Colour click is shown below:
+The reverse distance is expressed in quarter-squares. The formula is `rev_ms = (one_sq_ms * rev_mult) >> 2`. The short reverse re-centres the buggy at the card before turning.
 
-![Color Cick](gifs/color_click.png)
+---
 
-The tri-colour LED is the simpler of the two devices to control. Three separate pins control the red, green and blue LEDs individually, despite them being in a single package. Control via these pins is simple digital on/off control and if any brightness control was required, the microcontroller would need to be programmed to generate a PWM signal to achieve this.  
+### Control Architecture
 
-The second device on the Colour click is the TCS3471 colour light-to-digital converter. The sensor contains a grid of 4x4 photodiodes, 4 are sensitive to red light, 4 green light, 4 blue light and 4 "clear" light (that is, a range of wavelengths, see datasheet for exact spectral response). When light falls on the photodiode the photons are absorbed and current is generated. This signal is then integrated over time using integrators and sampled by 16 bit on board ADCs. Communication with the device is achieved using an I2C interface. This enables configuration of the device to customise sampling of the data (i.e. integration time, gain, etc.) and to read the 16 bit digital values for each of the RGBC channels. The relative magnitude of these values gives information about the colour of light that is falling on the sensor. The device can also be configured to send an interrupt signal to the PIC when signal reaches a preset value.
+The buggy runs a **sense–decide–act** loop: at startup we initialise peripherals and load calibration data, then the main loop drives forward, detects cards, identifies colours, and executes the matching action while updating the path stack.
 
-### I2C
+```mermaid
+flowchart TD
+    subgraph init [Initialisation]
+        A[UART init] --> B[Colour sensor init]
+        B --> C[LED init]
+        C --> D[Motor PWM init]
+        D --> E[Load motor & colour calib from EEPROM]
+        E --> F[Set 45deg turn timing]
+        F --> G[Sample ambient Clear channel]
+        G --> H[Init colour interrupt threshold]
+        H --> I[Init path stack]
+    end
 
-The I2C interface widely used in industry for communication between microcontrollers and peripheral integrated circuits (other chips) over short distances. I2C is serial communication bus that enables communication between many devices over a simple 2 wire interface. One wire is the data line (SDA) and is used for both transmission and receiving. The second wire (SCL) is used for a clock signal to ensure all devices are synchronous. To ensure communication of data occurs without problem a message protocol must be followed and understood by all devices on the bus. Devices are termed master and slave devices, with master devices initiation communication to a slave device via unique address for that device. The general sequence of communication between a master/slave over the I2C interface is a follows:
+    subgraph loop [Main Loop]
+        J["Drive forward"] --> K{"INT0 card\ndetected?"}
+        K -->|No| J
+        K -->|Yes| L["Stop & settle"]
+        L --> M["Sequential RGB reads\n(Clear under R,G,B LEDs)"]
+        M --> N["Normalise to 0-255 ratios"]
+        N --> O["Nearest-neighbour\ncolour match"]
+        O --> P{"Colour?"}
+    end
 
-1. Send a Start bit
-1. Send the slave address, usually 7 bits
-1. Send a Read (1) or Write (0) bit to define what type of transaction it is
-1. Wait for an Acknowledge bit
-1. Send a data or command byte (8 bits)
-1. Wait for Acknowledge bit
-1. Send the Stop bit
+    subgraph actions [Colour Actions]
+        P -->|WHITE| Q["Push final forward leg"]
+        Q --> R["Retrace path\n(pop, invert, replay)"]
+        R --> S["Halt near start"]
 
-This is shown pictorial in the figure below:
+        P -->|BLACK| T["Dead-end recovery\nreverse + undo last turn"]
+        T --> J
 
-![I2C](gifs/i2c.png)
+        P -->|Other colour| U["Push forward leg"]
+        U --> V["Reverse + calibrated turn\nper colour table"]
+        V --> W["Push reverse + turn"]
+        W --> J
+    end
 
-Although it is possible to program an entirely software based I2C interface, luckily for us our PIC chip has a module dedicated to generating and receiving I2C signals: the Master Synchronous Serial Port Module, or MSSP (see chapter 28 of the PIC datasheet). This module provides methods for sending start/stop/acknowledge bits and allows us to focus on sending/receiving data.
+    I --> J
+```
 
-The included i2c.c/h files contain functions to help you get started with I2C communication. The first function below sets up the MSSP module as an I2C master device and configures the necessary pins.
 
-	void I2C_2_Master_Init(void)
-	{
-		//i2c config  
-		SSP2CON1bits.SSPM= 0b1000;    // i2c master mode
-		SSP2CON1bits.SSPEN = 1;       //enable i2c
-		SSP2ADD = (_XTAL_FREQ/(4*_I2C_CLOCK))-1; //Baud rate divider bits (in master mode)
-  
-		//pin configuration for i2c  
-		TRISDbits.TRISD5 = 1;                   //Disable output driver
-		TRISDbits.TRISD6 = 1;                   //Disable output driver
-		ANSELDbits.ANSELD5=0;					// disable analogue on pins
-		ANSELDbits.ANSELD6=0;					// disable analogue on pins
-		SSP2DATPPS=0x1D;      //pin RD5
-		SSP2CLKPPS=0x1E;      //pin RD6
-		RD5PPS=0x1C;      // data output
-		RD6PPS=0x1B;      //clock output
-	}
-	
-Bits with the SSP2CON2 register are set to send the individual start/stop/acknowledge bits used in the protocol. These must only be set when the bus is idle (nothing being sent/received). The I2C_2_Master_Start(), I2C_2_Master_Stop() and I2C_2_Master_RepStart() functions allow you add the necessary bits as defined in the protocol above. Data is sent on the bus using the SSP2BUF register:
 
-	void I2C_2_Master_Write(unsigned char data_byte)
-	{
-		I2C_2_Master_Idle();
-		SSP2BUF = data_byte;         //Write data to SSPBUF
-	}
+---
 
-Data is also read using the same SSP2BUF registers. However, to receive data we first need to switch the module into receiver mode. We also need to start the acknowledge sequence to let the slave device know what we have received the data OK. The following function achieves this:
+### Hardware and Pin Assignments
 
-	unsigned char I2C_2_Master_Read(unsigned char ack)
-	{
-		unsigned char tmp;
-		I2C_2_Master_Idle();
-		SSP2CON2bits.RCEN = 1;        // put the module into receive mode
-		I2C_2_Master_Idle();
-		tmp = SSP2BUF;                //Read data from SS2PBUF
-		I2C_2_Master_Idle();
-		SSP2CON2bits.ACKDT = !ack;     // 0 turns on acknowledge data bit
-		SSP2CON2bits.ACKEN = 1;        //start acknowledge sequence
-		return tmp;
-	}
 
-The functions described so form the basics required for I2C communication with the PIC. To communicate with the TCS3471 onboard the Colour click we first need to know its address. This is listed in the data sheet as 0x29. To send our first byte over the I2C we need to send this address combined with the transaction type (read or write) as defined in the protocol diagram above. This lets the TCS3471 know the message is intended for it and not some other device on the interface. Next we send a byte which is a combination of command type and the register address in the TCS3471 that we want to write to. Finally we the value that we want to write to that register. This sequence is shown in the function below:
+| Function                                        | PIC18F67K40 pin | Notes                              |
+| ----------------------------------------------- | --------------- | ---------------------------------- |
+| **Motor PWM** (Timer 2, 10 kHz, CCP1–4 via PPS) |                 |                                    |
+| Left motor forward                              | RE2             | CCP1                               |
+| Left motor reverse                              | RE4             | CCP2                               |
+| Right motor forward                             | RC7             | CCP3                               |
+| Right motor reverse                             | RG6             | CCP4                               |
+| **I²C** (MSSP2, 100 kHz, open-drain)            |                 |                                    |
+| SDA                                             | RD5             |                                    |
+| SCL                                             | RD6             |                                    |
+| **UART** (EUSART4, 19200 baud via PPS)          |                 |                                    |
+| TX                                              | RC0             |                                    |
+| RX                                              | RC1             |                                    |
+| **Colour click RGB LEDs** (digital outputs)     |                 |                                    |
+| Red LED                                         | RG0             |                                    |
+| Green LED                                       | RE7             |                                    |
+| Blue LED                                        | RA3             |                                    |
+| **Colour sensor interrupt**                     | RB0             | INT0, falling edge, card detection |
+| **Battery sense**                               | RF7             | ADC channel, 1/3 resistor divider  |
 
-	void color_writetoaddr(char address, char value){
-		I2C_2_Master_Start();         		//Start condition
-		I2C_2_Master_Write(0x52 | 0x00);     //7 bit device address + Write (0) mode (note 0x52=0x29<<1)
-		I2C_2_Master_Write(0x80 | address);    //command + register address
-		I2C_2_Master_Write(value);    			//value to store in the register
-		I2C_2_Master_Stop();          //Stop condition
-	}
 
-We then call the function to, for example, turn the device on:
+---
 
-	color_writetoaddr(0x00, 0x01); // write 1 to the PON bit in the device enable register
-	
-There are additional commands that must be set to initialise the device and many registers that be configured to obtain optimal performance for the sensor in your conditions. It is up to you to carefully read the TCS3471 datasheet and experiment with this.
+### EEPROM Layout
 
-To read values from the TCS3471 you need to a similar sequence to above but you first need to tell the device which register you want to deal with, before telling the device you want read from it. The example below uses the combined read format to read multiple bytes in sequence. The auto-increment is set so that instead of reading the same register over and over again, it automatically advances to the next one. The example starts at the Red channel low byte address and then automatically advances and reads the associated high byte.
+- **Motor calibration region (addresses 0–4)**  
+  - Addr 0: magic byte (`0xCA` when valid).  
+  - Addr 1–2: `one_square_ms` (uint16, little-endian), forward drive time for one grid square.  
+  - Addr 3–4: `arc_duration_ms` (uint16, little-endian), 180° turn duration.
+- **Colour calibration region (addresses 16–45)**  
+  - Addr 16: magic byte (`0xCB` when valid).  
+  - Addr 17–18: clear-channel interrupt threshold (uint16, little-endian).  
+  - Addr 19–45: nine 3-byte colour profiles (`seq_r`, `seq_g`, `seq_b`), in order: Red, Green, Blue, Yellow, Pink, Orange, Light blue, White, Black.
 
-	unsigned int color_read_Red(void)
-	{
-		unsigned int tmp;
-		I2C_2_Master_Start();         //Start condition
-		I2C_2_Master_Write(0x52 | 0x00);     //7 bit address + Write mode
-		I2C_2_Master_Write(0xA0 | 0x16);    //command (auto-increment protocol transaction) + start at RED low register
-		I2C_2_Master_RepStart();
-		I2C_2_Master_Write(0x52 | 0x01);     //7 bit address + Read (1) mode
-		tmp=I2C_2_Master_Read(1);			// read the Red LSB
-		tmp=tmp | (I2C_2_Master_Read(0)<<8); //read the Red MSB (don't acknowledge as this is the last read)
-		I2C_2_Master_Stop();          //Stop condition
-		return tmp;
-	}
+---
 
-Instead of separate functions for each channel you may want to create a structure to store all the values together, and pass a pointer to the function so that all values in the structure can be updated in one operation. An example structure might look like this:
+### Main Functions and Files
 
-	//definition of RGB structure
-	struct RGB_val { 
-		unsigned int R;
-		unsigned int G;
-		unsigned int B;
-	};
+#### Core Drivers
 
-This concludes the basics of I2C and communication with the colour sensor. Best of luck! 
+
+| File                          | Description                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uart.c` / `uart.h`           | UART initialisation and send/receive routines at 19200 baud. Used for debug output, calibration prompts, and battery readout.                                                                                                                                                                                                                        |
+| `i2c.c` / `i2c.h`             | I²C master driver for the TCS34725 colour sensor. Provides start, stop, read, and write primitives.                                                                                                                                                                                                                                                  |
+| `eeprom.c` / `eeprom.h`       | Read/write access to internal EEPROM. Stores motor timing, colour profiles, thresholds, and magic values.                                                                                                                                                                                                                                            |
+| `color.c` / `color.h`         | TCS34725 driver and colour classification. Performs sequential single-LED measurements (Clear under R/G/B LEDs), normalises to 0–255 ratios, and nearest-neighbour classification over 9 profiles. The main application (`main.c`) uses Manhattan distance in its own `match_profile()`. The `color.c`’s `identify_colour()` uses squared Euclidean. |
+| `color_led.c` / `color_led.h` | Controls the RGB illumination LEDs via GPIO, supporting red-only, green-only, blue-only, all-on, and all-off modes.                                                                                                                                                                                                                                  |
+| `color_int.c` / `color_int.h` | Configures the colour sensor’s Clear-channel interrupt relative to ambient (ambient + margin), sets up INT0, and exposes simple “card detected” and “clear” functions.                                                                                                                                                                               |
+| `dc_motor.c` / `dc_motor.h`   | 4-channel PWM motor driver and movement primitives. Provides ramped start/stop, timed straight segments, reverse arcs, and point turns at 45/90/135/180 degrees using a calibrated 45° time base.                                                                                                                                                    |
+
+
+#### Navigation and Application Logic
+
+
+| File                            | Description                                                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path_stack.c` / `path_stack.h` | Path recording and retrace engine. Encodes forward segments and turns on a stack, maps colours to motion scripts (`execute_instruction`), and implements retrace by popping, inverting, and replaying entries when white is detected. |
+| `main.c`                        | Main application. Orchestrates the sense–decide–act loop: drive forward, wait for INT0, stop and settle, measure and classify colour, execute the mapped reverse/turn action, update the path stack, and trigger retrace on white.    |
+
+
+#### Calibration and Test Utilities
+
+
+| File                             | Description                                                                                                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `calibration/calibration.h`      | Central header for calibration constants and EEPROM layout (motor timings, power levels and biases, colour profile region, and magic bytes).                                                                                    |
+| `calibration/calibrate_motors.c` | Stand-alone motor calibration. Interactive UART prompts: adjust forward time and 180° turn time with +/-, test with `t`, save to EEPROM with `s`. Build as sole main (exclude `main.c` and `calibrate_colors.c`).               |
+| `calibration/calibrate_colors.c` | Interactive colour calibration. For each of the 9 card colours, prompts over UART, performs sequential RGB measurements, normalises to 0–255 ratios, and writes 3-byte profiles to EEPROM. Build as sole main when calibrating. |
+| `test_manual_color.c`            | Manual test (root-level). Waits for Enter, reads a single card, prints the detected colour, and executes the corresponding reverse + turn. Same role as `tests/test_manual_color.c`. One may be a duplicate.                    |
+| `tests/test_uart.c`              | Sends "UART OK: NNNNN" (5-digit counter) every 500 ms to verify UART transmit.                                                                                                                                                  |
+| `tests/test_led.c`               | Cycles the RGB colour LED through red, green, blue (1 s each), then all on (2 s) and off (1 s). Repeats indefinitely.                                                                                                           |
+| `tests/test_i2c.c`               | I²C diagnostic: tests address ACK, bus collision flag, device ID read, and clear-channel value. Prints results over UART every 2 s.                                                                                             |
+| `tests/test_colour_detection.c`  | Tests sensing and classification only: press Enter to read a card, prints raw/normalised values and identified colour over UART without moving the buggy.                                                                       |
+| `tests/test_drive_detect.c`      | Drives forward until the colour interrupt fires, then stops and reads the colour. Verifies interrupt-based detection during motion.                                                                                             |
+| `tests/test_colour_motion.c`     | Full pipeline integration: drive forward, detect card, reverse-arc, execute colour-mapped turn. Useful for tuning turn timing and verifying the pipeline.                                                                       |
+| `tests/test_manual_color.c`      | Press Enter to read one card, print colour over UART, and run the corresponding motor action (reverse + turn).                                                                                                                  |
+| `tests/test_arc.c`               | Tests reverse arcs and combined arc+turn sequences (e.g. red = arc right + R90, green = arc left + L90).                                                                                                                        |
+| `tests/test_compound_turns.c`    | Tests 45/90/135/180° turns and verifies opposite turns cancel. Includes full card-sequence simulation.                                                                                                                          |
+| `tests/test_motor_threshold.c`   | Drives forward and stops when the TCS34725 Clear channel exceeds the detection threshold (card reflects light).                                                                                                                 |
+| `tests/test_battery_vsense.c`    | Configures the VSENSE ADC channel, converts ADC counts to battery voltage using the known divider and Vref, and prints `Vbat=x.xxV` every second as a simple battery monitor.                                                   |
+
+
+---
+
+### Key Design Choices and Limitations
+
+
+| Limitation                          | What happened                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Video                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| **Turn calibration**                | Only the 180° turn duration is calibrated; the 45° base is derived as one quarter and scaled for 90°, 135°, and 180°. Testing showed non-deterministic turn behaviour (frequent overshoot on 90°). Higher turn power increased non-linearity; lower power sometimes failed to overcome floor friction. Calibrating each angle separately in EEPROM would capture the real non-linearity.                                                                                                                                                                           | [135° turns](https://youtube.com/shorts/DRGSNW18pEk?feature=share)            |
+| **Colour classification**           | The main application uses Manhattan distance in `main.c`'s `match_profile()` (cheap to compute). The buggy showed consistent misclassifications that shifted between calibration sessions (e.g. pink/light blue read as white, orange as red before hand-in; on testing day, orange as white and red as orange). Different lighting between calibration and test likely contributed; the paper hood was not used. Other groups achieved adequate colour reading with white-LED-only. A different distance metric or confidence threshold could improve robustness. | [RGB precise movements](https://youtube.com/shorts/iRtOdFrNVXA?feature=share) |
+| **Interrupt threshold**             | The card-detection threshold is ambient plus a fixed margin (e.g. 25%). In practice it was often too low: the buggy sometimes failed to stop on angled or black walls. Lowering it further caused stopping at varying distances and hurt colour read quality. The threshold was kept biased toward reliable colour reads over stopping at black. Adaptive or dual-threshold tuning would help both.                                                                                                                                                                | See maze runs in the Appendix.                                                |
+| **Battery compensation**            | Battery voltage can be read via VSENSE, but the application does not adjust motor power or timing when below calibration level. As the pack drained during long runs, turn and forward timing drifted noticeably. Scaling motor power up as voltage drops would keep behaviour more consistent.                                                                                                                                                                                                                                                                    | See maze runs in the Appendix.                                                |
+| **Lost mode (three-black retrace)** | The design retraces to start after three consecutive black detections. This did not trigger reliably. Causes include black misclassification (see above) and the recovery logic: the consecutive-black counter resets when the post-recovery re-read is not black, and when the re-read is still black but the count is below three, the code still drives forward. Fixing it would require not resetting the counter on that re-read and handling the "still black after recovery" case explicitly.                                                               | Refer to the maze videos (RGB / maze runs).                                   |
+
+
+### Future Improvements
+
+1. **Per-angle turn calibration**: Calibrate 45°, 90°, 135°, and 180° turns independently and store each duration in EEPROM instead of deriving them from a single 180° value, to account for non-linear motor response.
+2. **Colour detection**: Use the paper hood to normalise lighting. Shorten or replace the sequential R/G/B cycle (e.g. try white-LED-only like other groups). Experiment with alternative distance metrics and a confidence threshold to reject ambiguous reads.
+3. **Interrupt threshold**: Implement an adaptive or dual-threshold scheme so the buggy stops reliably on approach (including non-perpendicular and black walls) without stopping too early and degrading colour reads.
+4. **Battery-aware compensation**: Scale motor power (and optionally timing) from VSENSE so that behaviour stays consistent as the battery discharges relative to calibration voltage.
+5. **Lost-mode logic**: Avoid resetting the consecutive-black counter on the post-recovery re-read. When the re-read is still black, re-enter the recovery path (e.g. count it as another black) instead of driving forward.
+6. **Closed-loop motion**: Add wheel encoders or a low-cost IMU to close the loop on distance and angle, reducing drift and improving retrace accuracy.
+
+### Appendix – Maze Scenarios
+
+- **Maze 1 – Baseline Navigation**  
+Simple maze used as an initial validation of the full pipeline: **drive → detect card → classify colour → execute motion → record path → retrace**. The buggy completes the maze and retrace with only motor calibration errors. 
+Video: [Maze 1](https://youtube.com/shorts/Nqm_wb8tXuc?feature=share)
+- **Maze 2 – Longer Path**  
+More complex maze (run in two short videos) designed to stress path length and accumulated error. It shows that the buggy can follow a long sequence of colour instructions and that the path stack logic scales to larger mazes, while small open-loop errors gradually shift the final pose.
+Videos: [Maze 2 – Part 1](https://youtube.com/shorts/Pzhn7jgRUT0?feature=share), [Maze 2 – Part 2](https://youtube.com/shorts/dj0gWOc-dLk)
+- **Maze 3 – Stress Test for Retrace**  
+Stress-test maze where the buggy still follows the colour logic and the path stack retrace is logically correct, but undershooting and overshooting of turns cause the final physical position and heading to drift. This directly illustrates the limitations of open-loop timing and motivates closed-loop improvements.
+Video: [Maze](https://youtube.com/shorts/IjS16OyQaV0?feature=share) 
+
